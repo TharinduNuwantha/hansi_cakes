@@ -1,0 +1,21 @@
+{
+  "name": "hansi-cakes-api",
+  "version": "1.0.0",
+  "description": "Cloudflare Worker for Hansi Cakes",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^4.1.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20240222.0",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/jsonwebtoken": "^9.0.6",
+    "wrangler": "^3.0.0"
+  }
+}

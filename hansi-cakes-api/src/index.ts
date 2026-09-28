@@ -1,0 +1,292 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { createHash } from 'node:crypto';
+import * as bcrypt from 'bcryptjs';
+import * as jwt from 'jsonwebtoken';
+
+type Bindings = {
+  DB: D1Database;
+  CLOUDINARY_URL: string;
+  JWT_SECRET: string;
+};
+
+const app = new Hono<{ Bindings: Bindings }>();
+
+app.use('/*', cors({ origin: '*' }));
+
+app.get('/', (c) => {
+  return c.text('Hansi Cakes API is running!');
+});
+
+// Helper to upload to Cloudinary
+async function uploadToCloudinary(file: File, cloudinaryUrl: string) {
+  const match = cloudinaryUrl.match(/cloudinary:\/\/([^:]+):([^@]+)@(.+)/);
+  if (!match) throw new Error('Invalid CLOUDINARY_URL format');
+  
+  const [_, apiKey, apiSecret, cloudName] = match;
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  
+  const strToSign = `timestamp=${timestamp}${apiSecret}`;
+  const signature = createHash('sha1').update(strToSign).digest('hex');
+  
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('api_key', apiKey);
+  formData.append('timestamp', timestamp);
+  formData.append('signature', signature);
+  
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+    method: 'POST',
+    body: formData,
+  });
+  
+  const data: any = await res.json();
+  if (data.error) {
+    throw new Error(data.error.message);
+  }
+  return data.secure_url;
+}
+
+// -----------------------------------------
+// AUTHENTICATION ROUTES
+// -----------------------------------------
+
+// Init Admin - sets up the first admin user
+app.post('/api/auth/init-admin', async (c) => {
+  try {
+    const { email, password } = await c.req.json();
+    
+    // Check if any admin exists
+    const adminCheck = await c.env.DB.prepare("SELECT * FROM users WHERE role = 'admin'").first();
+    if (adminCheck) {
+      return c.json({ error: "Admin already exists" }, 403);
+    }
+    
+    const passwordHash = await bcrypt.hash(password, 10);
+    const userId = crypto.randomUUID();
+    
+    await c.env.DB.prepare(`
+      INSERT INTO users (id, first_name, last_name, email, phone, password_hash, role, is_verified)
+      VALUES (?, 'Super', 'Admin', ?, '', ?, 'admin', 1)
+    `).bind(userId, email, passwordHash).run();
+    
+    return c.json({ success: true, message: "Admin user created successfully." });
+  } catch (error: any) {
+    return c.json({ error: error.message }, 500);
+  }
+});
+
+// Login
+app.post('/api/auth/login', async (c) => {
+  try {
+    const { email, password } = await c.req.json();
+    
+    const user: any = await c.env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+    if (!user) {
+      return c.json({ error: "Invalid email or password" }, 401);
+    }
+    
+    const isValid = await bcrypt.compare(password, user.password_hash);
+    if (!isValid) {
+      return c.json({ error: "Invalid email or password" }, 401);
+    }
+    
+    if (user.is_verified === 0) {
+      return c.json({ error: "Please verify your email first" }, 403);
+    }
+    
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role },
+      c.env.JWT_SECRET || 'fallback_secret',
+      { expiresIn: '24h' }
+    );
+    
+    return c.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        email: user.email,
+        role: user.role
+      }
+    });
+  } catch (error: any) {
+    return c.json({ error: error.message }, 500);
+  }
+});
+
+// User Registration
+app.post('/api/auth/register', async (c) => {
+  try {
+    const { first_name, last_name, email, phone, password } = await c.req.json();
+    
+    // Check existing email
+    const existing: any = await c.env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
+    if (existing) {
+      return c.json({ error: "Email is already registered" }, 400);
+    }
+    
+    const passwordHash = await bcrypt.hash(password, 10);
+    const userId = crypto.randomUUID();
+    const verificationToken = crypto.randomUUID();
+    
+    await c.env.DB.prepare(`
+      INSERT INTO users (id, first_name, last_name, email, phone, password_hash, role, is_verified, verification_token)
+      VALUES (?, ?, ?, ?, ?, ?, 'customer', 0, ?)
+    `).bind(userId, first_name, last_name, email, phone, passwordHash, verificationToken).run();
+    
+    console.log(`[Verification Token for \${email}]: \${verificationToken}`);
+    
+    return c.json({ 
+      success: true, 
+      message: "Registration successful. Please check your email to verify your account." 
+    });
+  } catch (error: any) {
+    return c.json({ error: error.message }, 500);
+  }
+});
+
+// Verify Email
+app.post('/api/auth/verify', async (c) => {
+  try {
+    const { token } = await c.req.json();
+    
+    const user: any = await c.env.DB.prepare("SELECT id FROM users WHERE verification_token = ?").bind(token).first();
+    if (!user) {
+      return c.json({ error: "Invalid or expired verification token" }, 400);
+    }
+    
+    await c.env.DB.prepare(`
+      UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = ?
+    `).bind(user.id).run();
+    
+    return c.json({ success: true, message: "Email verified successfully. You can now log in." });
+  } catch (error: any) {
+    return c.json({ error: error.message }, 500);
+  }
+});
+
+// Forgot Password
+app.post('/api/auth/forgot-password', async (c) => {
+  try {
+    const { email } = await c.req.json();
+    
+    const user: any = await c.env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
+    if (!user) {
+      return c.json({ success: true, message: "If your email exists, a reset link has been sent." });
+    }
+    
+    const resetToken = crypto.randomUUID();
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    
+    await c.env.DB.prepare(`
+      UPDATE users SET reset_token = ?, reset_token_expires_at = ? WHERE id = ?
+    `).bind(resetToken, expiresAt, user.id).run();
+    
+    console.log(`[Reset Token for \${email}]: \${resetToken}`);
+    
+    return c.json({ success: true, message: "If your email exists, a reset link has been sent." });
+  } catch (error: any) {
+    return c.json({ error: error.message }, 500);
+  }
+});
+
+// Reset Password
+app.post('/api/auth/reset-password', async (c) => {
+  try {
+    const { token, newPassword } = await c.req.json();
+    
+    const user: any = await c.env.DB.prepare(`
+      SELECT id FROM users WHERE reset_token = ? AND reset_token_expires_at > CURRENT_TIMESTAMP
+    `).bind(token).first();
+    
+    if (!user) {
+      return c.json({ error: "Invalid or expired reset token" }, 400);
+    }
+    
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    
+    await c.env.DB.prepare(`
+      UPDATE users SET password_hash = ?, reset_token = NULL, reset_token_expires_at = NULL WHERE id = ?
+    `).bind(passwordHash, user.id).run();
+    
+    return c.json({ success: true, message: "Password has been reset successfully." });
+  } catch (error: any) {
+    return c.json({ error: error.message }, 500);
+  }
+});
+
+// -----------------------------------------
+// DOMAIN ROUTES
+// -----------------------------------------
+
+app.get('/api/products', async (c) => {
+  const { results } = await c.env.DB.prepare("SELECT * FROM products WHERE is_active = 1").all();
+  return c.json(results);
+});
+
+app.post('/api/orders', async (c) => {
+  // Simple order POST logic
+  try {
+    const orderData = await c.req.json();
+    const orderId = `HC-\${Date.now()}`;
+    await c.env.DB.prepare(`
+      INSERT INTO orders (id, user_id, order_number, subtotal, delivery_fee, total_amount, payment_method, delivery_date)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      crypto.randomUUID(), 
+      orderData.user_id, 
+      orderId, 
+      orderData.subtotal, 
+      orderData.delivery_fee, 
+      orderData.total_amount, 
+      orderData.payment_method, 
+      orderData.delivery_date
+    ).run();
+    return c.json({ success: true, orderNumber: orderId });
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
+// POST a Custom Cake Request with image upload
+app.post('/api/custom-cakes', async (c) => {
+  try {
+    const formData = await c.req.parseBody();
+    
+    let imageUrl = '';
+    
+    // Check if an image file was provided
+    if (formData.image instanceof File) {
+      if (!c.env.CLOUDINARY_URL) {
+        throw new Error("CLOUDINARY_URL is missing in environment variables.");
+      }
+      imageUrl = await uploadToCloudinary(formData.image, c.env.CLOUDINARY_URL);
+    } else if (typeof formData.image === 'string') {
+      imageUrl = formData.image;
+    }
+
+    const requestId = crypto.randomUUID();
+    
+    await c.env.DB.prepare(`
+      INSERT INTO custom_cake_requests (id, customer_name, customer_email, customer_phone, event_date, theme_description, reference_image_url)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      requestId,
+      formData.customer_name as string,
+      formData.customer_email as string,
+      formData.customer_phone as string,
+      formData.event_date as string,
+      formData.theme_description as string,
+      imageUrl
+    ).run();
+
+    return c.json({ success: true, requestId, imageUrl });
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
+export default app;
