@@ -1,8 +1,10 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { createHash } from 'node:crypto';
 
 type Bindings = {
   DB: D1Database;
+  CLOUDINARY_URL: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();
@@ -13,56 +15,70 @@ app.get('/', (c) => {
   return c.text('Hansi Cakes API is running!');
 });
 
-// GET all products
-app.get('/api/products', async (c) => {
-  try {
-    const { results } = await c.env.DB.prepare('SELECT * FROM products').all();
-    return c.json(results);
-  } catch (e: any) {
-    return c.json({ error: e.message }, 500);
+// Helper to upload to Cloudinary
+async function uploadToCloudinary(file: File, cloudinaryUrl: string) {
+  // Parse cloudinary://API_KEY:API_SECRET@CLOUD_NAME
+  const match = cloudinaryUrl.match(/cloudinary:\/\/([^:]+):([^@]+)@(.+)/);
+  if (!match) throw new Error('Invalid CLOUDINARY_URL format');
+  
+  const [_, apiKey, apiSecret, cloudName] = match;
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  
+  // Create signature
+  const strToSign = `timestamp=${timestamp}${apiSecret}`;
+  const signature = createHash('sha1').update(strToSign).digest('hex');
+  
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('api_key', apiKey);
+  formData.append('timestamp', timestamp);
+  formData.append('signature', signature);
+  
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+    method: 'POST',
+    body: formData,
+  });
+  
+  const data: any = await res.json();
+  if (data.error) {
+    throw new Error(data.error.message);
   }
-});
+  return data.secure_url;
+}
 
-// POST an order
-app.post('/api/orders', async (c) => {
+// POST a Custom Cake Request with image upload
+app.post('/api/custom-cakes', async (c) => {
   try {
-    const body = await c.req.json();
+    const formData = await c.req.parseBody();
     
-    // Simple ID generation
-    const orderId = crypto.randomUUID();
-    const orderNumber = `ORD-${Date.now()}`;
+    let imageUrl = '';
     
-    // Save order
+    // Check if an image file was provided
+    if (formData.image instanceof File) {
+      if (!c.env.CLOUDINARY_URL) {
+        throw new Error("CLOUDINARY_URL is missing in environment variables.");
+      }
+      imageUrl = await uploadToCloudinary(formData.image, c.env.CLOUDINARY_URL);
+    } else if (typeof formData.image === 'string') {
+      imageUrl = formData.image;
+    }
+
+    const requestId = crypto.randomUUID();
+    
     await c.env.DB.prepare(`
-      INSERT INTO orders (id, order_number, user_id, delivery_address_id, subtotal, delivery_fee, total_amount, payment_method, delivery_date)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO custom_cake_requests (id, customer_name, customer_email, customer_phone, event_date, theme_description, reference_image_url)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `).bind(
-      orderId, 
-      orderNumber, 
-      body.user_id || null, 
-      body.delivery_address_id || null,
-      body.subtotal,
-      body.delivery_fee,
-      body.total_amount,
-      body.payment_method,
-      body.delivery_date
+      requestId,
+      formData.customer_name as string,
+      formData.customer_email as string,
+      formData.customer_phone as string,
+      formData.event_date as string,
+      formData.theme_description as string,
+      imageUrl
     ).run();
 
-    // Save order items
-    if (body.items && body.items.length > 0) {
-      const stmt = c.env.DB.prepare(`
-        INSERT INTO order_items (id, order_id, product_id, quantity, unit_price)
-        VALUES (?, ?, ?, ?, ?)
-      `);
-      
-      const batch = body.items.map((item: any) => 
-        stmt.bind(crypto.randomUUID(), orderId, item.product_id, item.quantity, item.unit_price)
-      );
-      
-      await c.env.DB.batch(batch);
-    }
-    
-    return c.json({ success: true, orderId, orderNumber });
+    return c.json({ success: true, requestId, imageUrl });
   } catch (e: any) {
     return c.json({ error: e.message }, 500);
   }
