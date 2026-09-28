@@ -1,13 +1,21 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ShoppingBag, Heart, Search, Menu, X, User } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ShoppingBag, Heart, Search, Menu, X, User, LogOut } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
+import { useAuth } from '../context/AuthContext';
 
 const Navbar = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { cartCount } = useCart();
   const { favorites } = useFavorites();
+  const { isAuthenticated, user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
 
   const navLinks = [
     { name: 'Home', path: '/' },
@@ -63,9 +71,30 @@ const Navbar = () => {
                 </span>
               )}
             </Link>
-            <Link to="/orders" className="hover:text-brand-strawberry transition-colors">
-              <User size={20} />
-            </Link>
+            
+            {isAuthenticated ? (
+              <div className="relative group">
+                <button className="flex items-center space-x-1 hover:text-brand-strawberry transition-colors">
+                  <User size={20} />
+                  <span className="text-sm font-medium">{user?.first_name}</span>
+                </button>
+                <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-100 rounded-xl shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 py-2">
+                  <Link to="/orders" className="block px-4 py-2 text-sm text-slate-700 hover:bg-brand-rose/10">My Orders</Link>
+                  {user?.role === 'admin' && (
+                    <Link to="/admin" className="block px-4 py-2 text-sm text-slate-700 hover:bg-brand-rose/10">Admin Dashboard</Link>
+                  )}
+                  <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center">
+                    <LogOut size={16} className="mr-2" />
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <Link to="/login" className="hover:text-brand-strawberry transition-colors flex items-center space-x-1">
+                <User size={20} />
+                <span className="text-sm font-medium">Sign In</span>
+              </Link>
+            )}
           </div>
 
           {/* Mobile menu button */}
@@ -90,8 +119,21 @@ const Navbar = () => {
 
       {/* Mobile Menu */}
       {isMobileMenuOpen && (
-        <div className="md:hidden bg-white border-t border-brand-rose/20">
-          <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+        <div className="md:hidden bg-white border-t border-brand-rose/20 pb-4">
+          <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 border-b border-brand-rose/10 mb-2">
+            {isAuthenticated ? (
+              <div className="px-3 py-2 flex items-center space-x-2 text-brand-charcoal font-medium">
+                <User size={18} className="text-brand-strawberry" />
+                <span>Hi, {user?.first_name}</span>
+              </div>
+            ) : (
+              <Link to="/login" className="block px-3 py-2 text-base font-medium text-brand-strawberry" onClick={() => setIsMobileMenuOpen(false)}>
+                Sign In / Register
+              </Link>
+            )}
+          </div>
+          
+          <div className="px-2 space-y-1 sm:px-3">
             {navLinks.map((link) => (
               <Link
                 key={link.name}
@@ -109,13 +151,33 @@ const Navbar = () => {
             >
               Favorites ({favorites.length})
             </Link>
-            <Link
-              to="/orders"
-              className="block px-3 py-2 text-base font-medium text-brand-charcoal hover:text-brand-strawberry hover:bg-brand-blush/20 rounded-md"
-              onClick={() => setIsMobileMenuOpen(false)}
-            >
-              My Orders
-            </Link>
+            
+            {isAuthenticated && (
+              <>
+                <Link
+                  to="/orders"
+                  className="block px-3 py-2 text-base font-medium text-brand-charcoal hover:text-brand-strawberry hover:bg-brand-blush/20 rounded-md"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                >
+                  My Orders
+                </Link>
+                {user?.role === 'admin' && (
+                  <Link
+                    to="/admin"
+                    className="block px-3 py-2 text-base font-medium text-brand-charcoal hover:text-brand-strawberry hover:bg-brand-blush/20 rounded-md"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    Admin Dashboard
+                  </Link>
+                )}
+                <button
+                  onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }}
+                  className="w-full text-left px-3 py-2 text-base font-medium text-red-600 hover:bg-red-50 rounded-md"
+                >
+                  Sign Out
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
