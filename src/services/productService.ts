@@ -164,8 +164,47 @@ const MOCK_PRODUCTS: Product[] = [
   },
 ];
 
-// Mock API calls
+const API_URL = 'http://localhost:8787/api';
+
 export const getProducts = async (): Promise<Product[]> => {
+  try {
+    const response = await fetch(`${API_URL}/products`);
+    if (response.ok) {
+      const data = await response.json();
+      // Map API data to our frontend Product type, merging with mock data if needed
+      // Currently using MOCK_PRODUCTS as a fallback because the API schema 
+      // doesn't have all the detailed arrays (sizes, ingredients, etc) yet.
+      if (data && data.length > 0) {
+        return data.map((d: any) => ({
+          id: d.id,
+          name: d.name,
+          slug: d.slug,
+          shortDescription: d.description,
+          description: d.description,
+          price: d.base_price,
+          category: d.category_id,
+          images: [d.image_url],
+          rating: 5.0,
+          reviewCount: 1,
+          availability: 'AVAILABLE',
+          preparationTime: '2-3 hours',
+          deliveryTime: '1 hour',
+          flavor: 'Default',
+          sizes: ['Standard'],
+          weight: '1kg',
+          servings: '8 servings',
+          ingredients: ['Flour', 'Sugar'],
+          allergens: ['Dairy'],
+          tags: ['cake'],
+          isCustomizable: false,
+        }));
+      }
+    }
+  } catch (error) {
+    console.warn('Failed to fetch from API, falling back to mock data', error);
+  }
+  
+  // Fallback
   return new Promise((resolve) => {
     setTimeout(() => {
       resolve(MOCK_PRODUCTS);
