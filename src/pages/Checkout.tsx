@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
 import { formatCurrency } from '../utils/formatters';
 import { calculateDistanceKm, getDeliveryFee, DELIVERY_CONFIG } from '../services/deliveryService';
 import { saveOrder } from '../services/orderService';
@@ -42,11 +43,29 @@ const Checkout = () => {
     libraries: LIBRARIES
   });
 
+  const { isAuthenticated, user } = useAuth();
+
   useEffect(() => {
+    if (!isAuthenticated) {
+      navigate('/login?redirect=/checkout');
+      return;
+    }
+    
     if (cart.length === 0) {
       navigate('/cart');
     }
-  }, [cart, navigate]);
+  }, [isAuthenticated, cart, navigate]);
+
+  useEffect(() => {
+    if (user) {
+      setFormData(prev => ({
+        ...prev,
+        name: `${user.first_name} ${user.last_name}`.trim(),
+        email: user.email || '',
+        phone: user.phone || ''
+      }));
+    }
+  }, [user]);
 
   // Handle Location Selection
   const onPlaceChanged = () => {
