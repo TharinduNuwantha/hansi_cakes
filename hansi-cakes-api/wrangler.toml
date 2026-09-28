@@ -1,9 +1,0 @@
-name = "hansi-cakes-api"
-main = "src/index.ts"
-compatibility_date = "2024-02-22"
-compatibility_flags = [ "nodejs_compat" ]
-
-[[d1_databases]]
-binding = "DB"
-database_name = "hansi_cakes"
-database_id = "1cbaa60e-2fc5-4ed6-8982-5c3541c812ea"
