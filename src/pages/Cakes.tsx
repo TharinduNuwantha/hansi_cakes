@@ -20,7 +20,8 @@ const Cakes = () => {
       const data = await getProducts();
       setProducts(data);
       setFilteredProducts(data);
-      setCategories([{name: 'All', count: data.length}, ...getCategories()]);
+      const cats = await getCategories();
+      setCategories([{name: 'All', count: data.length}, ...cats]);
       setIsLoading(false);
     };
     fetchData();

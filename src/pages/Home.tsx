@@ -13,7 +13,7 @@ const Home = () => {
     const fetchData = async () => {
       const products = await getProducts();
       setFeaturedProducts(products.slice(0, 4));
-      setCategories(getCategories());
+      setCategories(await getCategories());
     };
     fetchData();
   }, []);

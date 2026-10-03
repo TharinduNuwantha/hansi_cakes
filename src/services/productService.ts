@@ -186,7 +186,7 @@ export const MOCK_PRODUCTS: Product[] = [
   },
 ];
 
-const API_URL = 'http://localhost:8787/api';
+const API_URL = 'https://hansi-cakes-api.tharindunuwanthasliit.workers.dev/api';
 
 export const getProducts = async (): Promise<Product[]> => {
   try {
@@ -198,63 +198,70 @@ export const getProducts = async (): Promise<Product[]> => {
           id: d.id,
           name: d.name,
           slug: d.slug,
-          shortDescription: d.description,
+          shortDescription: d.short_description || d.description,
           description: d.description,
           price: d.base_price,
           category: d.category_id,
           images: [d.image_url],
-          rating: 5.0,
-          reviewCount: 1,
-          availability: 'AVAILABLE',
-          preparationTime: '2-3 hours',
-          deliveryTime: '1 hour',
-          flavor: 'Default',
-          sizes: ['Standard'],
-          weight: '1kg',
-          servings: '8 servings',
-          ingredients: ['Flour', 'Sugar'],
-          allergens: ['Dairy'],
-          tags: ['cake'],
-          isCustomizable: false,
+          rating: d.rating ?? 5.0,
+          reviewCount: d.review_count ?? 0,
+          availability: d.availability || 'AVAILABLE',
+          preparationTime: d.preparation_time || '2-3 hours',
+          deliveryTime: d.delivery_time || '1 hour',
+          flavor: d.flavor || 'Default',
+          sizes: d.sizes ? JSON.parse(d.sizes) : ['Standard'],
+          weight: d.weight || '1kg',
+          servings: d.servings || '8 servings',
+          ingredients: d.ingredients ? JSON.parse(d.ingredients) : [],
+          allergens: d.allergens ? JSON.parse(d.allergens) : [],
+          tags: d.tags ? JSON.parse(d.tags) : [],
+          isCustomizable: d.is_customizable === 1,
         }));
       }
     }
   } catch (error) {
-    console.warn('Failed to fetch from API, falling back to mock data', error);
+    console.error('Failed to fetch from API:', error);
   }
   
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve(MOCK_PRODUCTS);
-    }, 500);
-  });
+  return []; // Return empty array if API fails instead of mock data
 };
 
 export const getProductBySlug = async (slug: string): Promise<Product | undefined> => {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve(MOCK_PRODUCTS.find((p) => p.slug === slug));
-    }, 300);
-  });
+  const products = await getProducts();
+  return products.find((p) => p.slug === slug);
 };
 
-export const getCategories = (): { name: string; count: number }[] => {
+export const getCategories = async (): Promise<{ name: string; count: number }[]> => {
+  const products = await getProducts();
   const categoryMap = new Map<string, number>();
-  MOCK_PRODUCTS.forEach(p => {
-    categoryMap.set(p.category, (categoryMap.get(p.category) || 0) + 1);
+  
+  // Mapping the raw category_ids from DB back to category names
+  // In a full implementation, you would fetch from /api/categories
+  // For now, mapping known IDs to display names if needed, or just display the category string.
+  const catNames: Record<string, string> = {
+    'cat_1': 'Birthday Cakes',
+    'cat_2': 'Chocolate Cakes',
+    'cat_3': 'Bento Cakes',
+    'cat_4': 'Wedding Cakes',
+    'cat_5': 'Anniversary Cakes',
+    'cat_6': 'Cupcakes'
+  };
+
+  products.forEach(p => {
+    const name = catNames[p.category] || p.category;
+    categoryMap.set(name, (categoryMap.get(name) || 0) + 1);
   });
+  
   return Array.from(categoryMap.entries()).map(([name, count]) => ({ name, count }));
 };
 
 export const searchProducts = async (query: string): Promise<Product[]> => {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const lowerQuery = query.toLowerCase();
-      resolve(MOCK_PRODUCTS.filter(p => 
-        p.name.toLowerCase().includes(lowerQuery) || 
-        p.category.toLowerCase().includes(lowerQuery) ||
-        p.tags.some(t => t.toLowerCase().includes(lowerQuery))
-      ));
-    }, 300);
-  });
+  const products = await getProducts();
+  const lowerQuery = query.toLowerCase();
+  
+  return products.filter(p => 
+    p.name.toLowerCase().includes(lowerQuery) || 
+    p.category.toLowerCase().includes(lowerQuery) ||
+    p.tags.some(t => t.toLowerCase().includes(lowerQuery))
+  );
 };

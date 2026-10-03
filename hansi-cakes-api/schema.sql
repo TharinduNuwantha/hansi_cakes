@@ -1,3 +1,4 @@
+
 -- 1. USERS
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -31,9 +32,23 @@ CREATE TABLE IF NOT EXISTS products (
     category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
     name TEXT NOT NULL,
     slug TEXT UNIQUE NOT NULL,
+    short_description TEXT,
     description TEXT,
     base_price REAL NOT NULL,
     image_url TEXT,
+    rating REAL DEFAULT 5.0,
+    review_count INTEGER DEFAULT 0,
+    availability TEXT DEFAULT 'AVAILABLE',
+    preparation_time TEXT,
+    delivery_time TEXT,
+    flavor TEXT,
+    sizes TEXT,
+    weight TEXT,
+    servings TEXT,
+    ingredients TEXT,
+    allergens TEXT,
+    tags TEXT,
+    is_customizable INTEGER DEFAULT 1,
     is_active INTEGER DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
