@@ -6,7 +6,7 @@ const WhatsAppButton = () => {
   
   const handleClick = () => {
     const message = encodeURIComponent('Hello Hansi Cakes, I need some help!');
-    window.open(`https://wa.me/\${phoneNumber}?text=\${message}`, '_blank');
+    window.open(`https://wa.me/${phoneNumber}?text=${message}`, '_blank');
   };
 
   return (

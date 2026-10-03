@@ -157,7 +157,7 @@ const Checkout = () => {
 
       const savedOrder = await saveOrder(orderData);
       clearCart();
-      navigate(`/order-success/\${savedOrder.orderId}`);
+      navigate(`/order-success/${savedOrder.orderId}`);
       
     } catch (err) {
       setError('Something went wrong processing your order. Please try again.');
@@ -282,7 +282,7 @@ const Checkout = () => {
               </h2>
               
               <div className="space-y-4">
-                <label className={`block border rounded-xl p-4 cursor-pointer transition-colors \${paymentMethod === 'online' ? 'border-brand-strawberry bg-brand-blush/10 shadow-sm' : 'border-gray-200 hover:border-brand-rose'}`}>
+                <label className={`block border rounded-xl p-4 cursor-pointer transition-colors ${paymentMethod === 'online' ? 'border-brand-strawberry bg-brand-blush/10 shadow-sm' : 'border-gray-200 hover:border-brand-rose'}`}>
                   <div className="flex items-center">
                     <input type="radio" name="payment" value="online" checked={paymentMethod === 'online'} onChange={() => setPaymentMethod('online')} className="w-4 h-4 text-brand-strawberry focus:ring-brand-strawberry" />
                     <CreditCard size={20} className="ml-3 mr-3 text-brand-charcoal" />
@@ -299,7 +299,7 @@ const Checkout = () => {
                   )}
                 </label>
 
-                <label className={`block border rounded-xl p-4 transition-colors \${
+                <label className={`block border rounded-xl p-4 transition-colors ${
                   distance && distance > DELIVERY_CONFIG.maxCodDistanceKm 
                     ? 'border-gray-100 bg-gray-50 opacity-60 cursor-not-allowed' 
                     : paymentMethod === 'cod' 

@@ -31,7 +31,7 @@ export const saveOrder = async (orderData: Omit<Order, 'orderId' | 'createdAt' |
       
       const newOrder: Order = {
         ...orderData,
-        orderId: result.orderNumber || `HC-\${Date.now()}`,
+        orderId: result.orderNumber || `HC-${Date.now()}`,
         createdAt: new Date().toISOString(),
         orderStatus: 'ORDER RECEIVED'
       };
@@ -53,7 +53,7 @@ export const saveOrder = async (orderData: Omit<Order, 'orderId' | 'createdAt' |
       // Generate Order ID like HC-20260928-0001
       const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
       const randomNum = Math.floor(1000 + Math.random() * 9000);
-      const orderId = `HC-\${dateStr}-\${randomNum}`;
+      const orderId = `HC-${dateStr}-${randomNum}`;
 
       const newOrder: Order = {
         ...orderData,

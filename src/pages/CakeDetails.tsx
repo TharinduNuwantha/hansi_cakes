@@ -91,7 +91,7 @@ const CakeDetails = () => {
                 <div className="flex gap-4">
                   {product.images.map((img, i) => (
                     <div key={i} className="w-20 h-20 rounded-xl overflow-hidden border-2 border-transparent hover:border-brand-strawberry cursor-pointer transition-colors">
-                      <img src={img} alt={`\${product.name} \${i}`} className="w-full h-full object-cover" />
+                      <img src={img} alt={`${product.name} ${i}`} className="w-full h-full object-cover" />
                     </div>
                   ))}
                 </div>
@@ -160,7 +160,7 @@ const CakeDetails = () => {
                             <button
                               key={size}
                               onClick={() => setSelectedSize(size)}
-                              className={`px-4 py-2 rounded-xl text-sm font-medium transition-all border \${
+                              className={`px-4 py-2 rounded-xl text-sm font-medium transition-all border ${
                                 selectedSize === size 
                                   ? 'bg-brand-strawberry text-white border-brand-strawberry shadow-md' 
                                   : 'bg-white text-brand-charcoal border-brand-rose/40 hover:border-brand-strawberry'

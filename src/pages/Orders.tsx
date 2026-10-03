@@ -27,10 +27,10 @@ const Orders = () => {
   const handleSupport = (orderId: string, total: number | string) => {
     const phoneNumber = import.meta.env.VITE_WHATSAPP_NUMBER || '94771234567';
     const msg = `Hello Hansi Cakes, I need help with my order.
-Order ID: \${orderId}
-Total: \${typeof total === 'number' ? formatCurrency(total) : total}
+Order ID: ${orderId}
+Total: ${typeof total === 'number' ? formatCurrency(total) : total}
 Please help me with my order.`;
-    window.open(`https://wa.me/\${phoneNumber}?text=\${encodeURIComponent(msg)}`, '_blank');
+    window.open(`https://wa.me/${phoneNumber}?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
   if (orders.length === 0) {
@@ -78,7 +78,7 @@ Please help me with my order.`;
                   <p className="font-bold text-brand-brown">{typeof order.total === 'number' ? formatCurrency(order.total) : order.total}</p>
                 </div>
                 <div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase \${getStatusColor(order.orderStatus)}`}>
+                  <span className={`px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase ${getStatusColor(order.orderStatus)}`}>
                     {order.orderStatus}
                   </span>
                 </div>

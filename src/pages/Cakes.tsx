@@ -88,7 +88,7 @@ const Cakes = () => {
                   <li key={cat.name}>
                     <button 
                       onClick={() => setSelectedCategory(cat.name)}
-                      className={`flex items-center justify-between w-full text-left text-sm \${selectedCategory === cat.name ? 'text-brand-strawberry font-medium' : 'text-brand-charcoal hover:text-brand-strawberry'}`}
+                      className={`flex items-center justify-between w-full text-left text-sm ${selectedCategory === cat.name ? 'text-brand-strawberry font-medium' : 'text-brand-charcoal hover:text-brand-strawberry'}`}
                     >
                       <span>{cat.name}</span>
                       <span className="bg-brand-blush/50 text-brand-brown/70 text-xs py-0.5 px-2 rounded-full">

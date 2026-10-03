@@ -46,7 +46,7 @@ const ChatWidget = () => {
           
           <div className="flex-grow p-4 overflow-y-auto bg-brand-softwhite flex flex-col space-y-3">
             {messages.map((msg, i) => (
-              <div key={i} className={`max-w-[80%] p-3 rounded-2xl \${msg.sender === 'user' ? 'bg-brand-strawberry text-white self-end rounded-br-sm' : 'bg-white border border-brand-rose/20 text-brand-charcoal self-start rounded-bl-sm'}`}>
+              <div key={i} className={`max-w-[80%] p-3 rounded-2xl ${msg.sender === 'user' ? 'bg-brand-strawberry text-white self-end rounded-br-sm' : 'bg-white border border-brand-rose/20 text-brand-charcoal self-start rounded-bl-sm'}`}>
                 <p className="text-sm">{msg.text}</p>
               </div>
             ))}

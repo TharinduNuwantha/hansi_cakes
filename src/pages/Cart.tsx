@@ -35,14 +35,14 @@ const Cart = () => {
           <div className="flex-grow space-y-4">
             {cart.map((item) => (
               <div key={item.id} className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-brand-rose/20 flex flex-col sm:flex-row gap-6">
-                <Link to={`/cakes/\${item.product.slug}`} className="w-full sm:w-32 h-32 flex-shrink-0 bg-brand-softwhite rounded-xl overflow-hidden block">
+                <Link to={`/cakes/${item.product.slug}`} className="w-full sm:w-32 h-32 flex-shrink-0 bg-brand-softwhite rounded-xl overflow-hidden block">
                   <img src={item.product.images[0]} alt={item.product.name} className="w-full h-full object-cover" />
                 </Link>
                 
                 <div className="flex-grow flex flex-col justify-between">
                   <div className="flex justify-between items-start gap-4">
                     <div>
-                      <Link to={`/cakes/\${item.product.slug}`} className="font-heading font-semibold text-lg text-brand-brown hover:text-brand-strawberry transition-colors block mb-1">
+                      <Link to={`/cakes/${item.product.slug}`} className="font-heading font-semibold text-lg text-brand-brown hover:text-brand-strawberry transition-colors block mb-1">
                         {item.product.name}
                       </Link>
                       <div className="text-sm text-brand-charcoal/70 space-y-1">
