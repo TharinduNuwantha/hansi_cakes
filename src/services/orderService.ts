@@ -2,7 +2,7 @@ import { Order, CartItem } from '../types';
 
 const ORDERS_KEY = 'hansi_cakes_orders';
 
-const API_URL = 'http://localhost:8787/api';
+const API_URL = 'http://127.0.0.1:8787/api';
 
 export const saveOrder = async (orderData: Omit<Order, 'orderId' | 'createdAt' | 'orderStatus'>): Promise<Order> => {
   try {
