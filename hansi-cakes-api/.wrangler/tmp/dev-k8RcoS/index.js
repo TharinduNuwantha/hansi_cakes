@@ -10160,6 +10160,32 @@ async function uploadToCloudinary(file, cloudinaryUrl) {
   return data.secure_url;
 }
 __name(uploadToCloudinary, "uploadToCloudinary");
+async function sendBrevoEmail(apiKey, toEmail, subject, htmlContent) {
+  if (!apiKey) {
+    console.warn("BREVO_API_KEY is not set. Email not sent.");
+    return;
+  }
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "accept": "application/json",
+      "api-key": apiKey,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      sender: { name: "Hansi Cakes", email: "no-reply@hansicakes.com" },
+      // Change this to your verified sender email in Brevo
+      to: [{ email: toEmail }],
+      subject,
+      htmlContent
+    })
+  });
+  if (!res.ok) {
+    const errorText = await res.text();
+    console.error("Brevo Email sending failed:", errorText);
+  }
+}
+__name(sendBrevoEmail, "sendBrevoEmail");
 app.post("/api/auth/init-admin", async (c) => {
   try {
     const { email, password } = await c.req.json();
@@ -10226,6 +10252,15 @@ app.post("/api/auth/register", async (c) => {
       INSERT INTO users (id, first_name, last_name, email, phone, password_hash, role, is_verified, verification_token)
       VALUES (?, ?, ?, ?, ?, ?, 'customer', 0, ?)
     `).bind(userId, first_name, last_name, email, phone, passwordHash, verificationToken).run();
+    const verifyUrl = `http://localhost:5173/verify?token=${verificationToken}`;
+    const emailHtml = `
+      <h2>Welcome to Hansi Cakes!</h2>
+      <p>Hi ${first_name},</p>
+      <p>Thank you for registering. Please click the link below to verify your email address and activate your account:</p>
+      <p><a href="${verifyUrl}" style="padding: 10px 15px; background-color: #e11d48; color: white; text-decoration: none; border-radius: 5px;">Verify My Account</a></p>
+      <p>If you didn't create an account, you can safely ignore this email.</p>
+    `;
+    await sendBrevoEmail(c.env.BREVO_API_KEY, email, "Verify Your Hansi Cakes Account", emailHtml);
     console.log(`[Verification Token for \${email}]: \${verificationToken}`);
     return c.json({
       success: true,
@@ -10262,6 +10297,15 @@ app.post("/api/auth/forgot-password", async (c) => {
     await c.env.DB.prepare(`
       UPDATE users SET reset_token = ?, reset_token_expires_at = ? WHERE id = ?
     `).bind(resetToken, expiresAt, user.id).run();
+    const resetUrl = `http://localhost:5173/reset-password?token=${resetToken}`;
+    const emailHtml = `
+      <h2>Password Reset Request</h2>
+      <p>We received a request to reset your password.</p>
+      <p>Click the link below to choose a new password:</p>
+      <p><a href="${resetUrl}" style="padding: 10px 15px; background-color: #e11d48; color: white; text-decoration: none; border-radius: 5px;">Reset Password</a></p>
+      <p>If you didn't request this, you can safely ignore this email.</p>
+    `;
+    await sendBrevoEmail(c.env.BREVO_API_KEY, email, "Reset Your Hansi Cakes Password", emailHtml);
     console.log(`[Reset Token for \${email}]: \${resetToken}`);
     return c.json({ success: true, message: "If your email exists, a reset link has been sent." });
   } catch (error3) {
