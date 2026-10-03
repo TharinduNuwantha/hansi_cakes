@@ -1,28 +1,77 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --color-brand-blush: #FADADD;
-  --color-brand-rose: #F4C2C2;
-  --color-brand-cream: #FFFDD0;
-  --color-brand-softwhite: #FFFAFA;
-  --color-brand-strawberry: #FC5A8D;
-  --color-brand-lavender: #E6E6FA;
-  --color-brand-peach: #FFCBA4;
-  --color-brand-gold: #D4AF37;
-  --color-brand-brown: #3C2A21;
-  --color-brand-charcoal: #333333;
+  --color-brand-blush: #FDF1F3;
+  --color-brand-petal: #FAF0F2;
+  --color-brand-rose: #E8B4C0;
+  --color-brand-strawberry: #D84A6E;
+  --color-brand-berry: #A82C4E;
+  --color-brand-cream: #FBF6EF;
+  --color-brand-softwhite: #FDFBF9;
+  --color-brand-brown: #2D1E22;
+  --color-brand-charcoal: #423438;
+  --color-brand-muted: #7E6C71;
+  --color-brand-gold: #C29354;
+  --color-brand-sage: #6E947A;
 
-  --font-heading: 'Playfair Display', serif;
-  --font-body: 'Inter', sans-serif;
+  --font-heading: 'Playfair Display', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-script: 'Caveat', cursive;
 }
 
 @layer base {
+  ::selection {
+    background-color: #F8D5DC;
+    color: #2D1E22;
+  }
+
   body {
-    @apply font-body text-brand-brown bg-brand-softwhite antialiased;
+    font-family: var(--font-body);
+    color: var(--color-brand-charcoal);
+    background-color: var(--color-brand-softwhite);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    letter-spacing: -0.01em;
   }
   
   h1, h2, h3, h4, h5, h6 {
-    @apply font-heading text-brand-brown;
+    font-family: var(--font-heading);
+    color: var(--color-brand-brown);
+    letter-spacing: -0.02em;
   }
+}
+
+/* Custom boutique helper classes */
+.font-script {
+  font-family: 'Caveat', cursive;
+}
+
+/* Gentle warm shadows that feel tactile rather than floating */
+.shadow-boutique-sm {
+  box-shadow: 0 2px 8px -2px rgba(45, 30, 34, 0.04), 0 1px 4px -1px rgba(216, 74, 110, 0.03);
+}
+
+.shadow-boutique {
+  box-shadow: 0 10px 30px -8px rgba(45, 30, 34, 0.06), 0 4px 12px -2px rgba(216, 74, 110, 0.04);
+}
+
+.shadow-boutique-hover {
+  box-shadow: 0 20px 40px -12px rgba(45, 30, 34, 0.09), 0 8px 16px -4px rgba(216, 74, 110, 0.06);
+}
+
+/* Smooth elegant scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #FAF0F2;
+}
+::-webkit-scrollbar-thumb {
+  background: #E8B4C0;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #D84A6E;
 }

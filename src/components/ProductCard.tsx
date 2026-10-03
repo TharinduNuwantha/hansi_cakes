@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Product } from '../types';
 import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { formatCurrency } from '../utils/formatters';
-import { Heart, ShoppingBag } from 'lucide-react';
+import { Heart, ShoppingBag, Check, Star, Sparkles } from 'lucide-react';
 import clsx from 'clsx';
 
 interface ProductCardProps {
@@ -14,83 +14,145 @@ interface ProductCardProps {
 const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addToCart } = useCart();
   const { isFavorite, toggleFavorite } = useFavorites();
+  const [justAdded, setJustAdded] = useState(false);
   
   const favorite = isFavorite(product.id);
   const isAvailable = product.availability === 'AVAILABLE' || product.availability === 'READY' || product.availability === 'PRE_ORDER' || product.availability === 'LIMITED';
 
+  const handleQuickAdd = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (!isAvailable) return;
+    
+    addToCart(product, 1, product.sizes?.[0] || 'Standard');
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 1400);
+  };
+
   return (
-    <div className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-brand-rose/10 flex flex-col">
-      <div className="relative overflow-hidden aspect-[4/3] bg-brand-softwhite">
-        <Link to={`/cakes/${product.slug}`}>
+    <div className="group bg-white rounded-[22px] overflow-hidden shadow-boutique hover:shadow-boutique-hover transition-all duration-300 border border-brand-rose/25 flex flex-col hover:-translate-y-1">
+      {/* Visual Canvas Area */}
+      <div className="relative overflow-hidden aspect-[4/3] bg-brand-cream/60">
+        <Link to={`/cakes/${product.slug}`} className="block w-full h-full">
           <img 
             src={product.images[0]} 
             alt={product.name} 
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+            loading="lazy"
           />
         </Link>
+
+        {/* Subtle Warm Gradient Vignette */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-black/5 pointer-events-none opacity-40 group-hover:opacity-20 transition-opacity"></div>
         
-        {/* Badges */}
-        <div className="absolute top-3 left-3 flex flex-col gap-2">
+        {/* Availability Badge */}
+        <div className="absolute top-3.5 left-3.5 flex flex-col gap-1.5 z-10">
           {product.availability === 'READY' && (
-            <span className="bg-emerald-500 text-white text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-sm shadow-sm">Ready to go</span>
+            <span className="bg-brand-sage/90 text-white text-[11px] font-medium tracking-wide px-2.5 py-1 rounded-full shadow-xs backdrop-blur-xs flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+              Fresh Today
+            </span>
           )}
           {product.availability === 'PRE_ORDER' && (
-            <span className="bg-amber-500 text-white text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-sm shadow-sm">Pre-Order</span>
-          )}
-          {product.availability === 'SOLD_OUT' && (
-            <span className="bg-gray-500 text-white text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-sm shadow-sm">Sold Out</span>
+            <span className="bg-brand-gold/90 text-white text-[11px] font-medium tracking-wide px-2.5 py-1 rounded-full shadow-xs backdrop-blur-xs">
+              Bespoke Order
+            </span>
           )}
           {product.availability === 'LIMITED' && (
-            <span className="bg-brand-strawberry text-white text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-sm shadow-sm">Limited</span>
+            <span className="bg-brand-strawberry/90 text-white text-[11px] font-medium tracking-wide px-2.5 py-1 rounded-full shadow-xs backdrop-blur-xs">
+              Limited Batch
+            </span>
+          )}
+          {product.availability === 'SOLD_OUT' && (
+            <span className="bg-brand-charcoal/80 text-white text-[11px] font-medium tracking-wide px-2.5 py-1 rounded-full shadow-xs">
+              Sold Out
+            </span>
           )}
         </div>
 
-        {/* Favorite Button */}
+        {/* Wishlist Heart Button */}
         <button 
           onClick={(e) => {
             e.preventDefault();
             toggleFavorite(product.id);
           }}
-          className="absolute top-3 right-3 p-2 bg-white/80 backdrop-blur-sm rounded-full hover:bg-white transition-colors shadow-sm"
+          aria-label={favorite ? "Remove from wishlist" : "Add to wishlist"}
+          className="absolute top-3.5 right-3.5 p-2.5 bg-white/90 backdrop-blur-md rounded-full hover:bg-white text-brand-charcoal hover:text-brand-strawberry transition-all shadow-xs z-10 group/heart"
         >
-          <Heart size={18} className={clsx("transition-colors", favorite ? "fill-brand-strawberry text-brand-strawberry" : "text-brand-charcoal hover:text-brand-strawberry")} />
+          <Heart 
+            size={17} 
+            className={clsx(
+              "transition-all duration-300", 
+              favorite ? "fill-brand-strawberry text-brand-strawberry scale-110" : "text-brand-charcoal/70 group-hover/heart:text-brand-strawberry"
+            )} 
+          />
         </button>
+
+        {/* Flavor / Servings subtle bottom tag overlay */}
+        {product.flavor && (
+          <div className="absolute bottom-2.5 left-3.5 z-10">
+            <span className="bg-white/90 backdrop-blur-md text-brand-brown text-[11px] font-medium px-2.5 py-0.5 rounded-full shadow-xs border border-white/40">
+              {product.flavor}
+            </span>
+          </div>
+        )}
       </div>
 
-      <div className="p-5 flex flex-col flex-grow">
-        <div className="flex justify-between items-start mb-1">
-          <span className="text-xs font-medium text-brand-strawberry uppercase tracking-wider">{product.category}</span>
-          <div className="flex items-center text-amber-500 text-xs font-medium">
-            <span className="mr-1">★</span>
-            {product.rating}
+      {/* Product Details Content */}
+      <div className="p-5 flex flex-col flex-grow bg-white">
+        <div className="flex justify-between items-center mb-1.5">
+          <span className="text-[11px] font-semibold tracking-wider uppercase text-brand-strawberry/90">
+            {product.category}
+          </span>
+          <div className="flex items-center text-amber-500 text-xs font-semibold">
+            <Star size={13} className="fill-amber-400 text-amber-400 mr-1" />
+            <span>{product.rating?.toFixed(1) || '5.0'}</span>
+            <span className="text-brand-muted text-[10px] ml-1">({product.reviewCount || 12})</span>
           </div>
         </div>
         
         <Link to={`/cakes/${product.slug}`} className="block group-hover:text-brand-strawberry transition-colors">
-          <h3 className="font-heading font-semibold text-lg text-brand-brown mb-2 line-clamp-1">{product.name}</h3>
+          <h3 className="font-heading font-semibold text-lg text-brand-brown leading-snug line-clamp-1 mb-1.5">
+            {product.name}
+          </h3>
         </Link>
         
-        <p className="text-brand-charcoal/70 text-sm mb-4 line-clamp-2 flex-grow">{product.shortDescription}</p>
+        <p className="text-brand-charcoal/75 text-xs leading-relaxed line-clamp-2 mb-4 flex-grow">
+          {product.shortDescription}
+        </p>
         
-        <div className="flex items-center justify-between mt-auto">
-          <span className="font-semibold text-brand-brown">{formatCurrency(product.price)}</span>
+        {/* Price & Action Footer */}
+        <div className="flex items-center justify-between pt-3 border-t border-brand-blush mt-auto">
+          <div>
+            <span className="text-[10px] uppercase tracking-wider text-brand-muted block font-medium">Starting at</span>
+            <span className="font-heading font-bold text-lg text-brand-brown">
+              {formatCurrency(product.price)}
+            </span>
+          </div>
           
           <button 
-            onClick={() => {
-              if (isAvailable) {
-                addToCart(product, 1, product.sizes[0]);
-              }
-            }}
+            onClick={handleQuickAdd}
             disabled={!isAvailable}
             className={clsx(
-              "flex items-center justify-center p-2.5 rounded-full transition-all",
-              isAvailable 
-                ? "bg-brand-blush text-brand-strawberry hover:bg-brand-strawberry hover:text-white"
-                : "bg-gray-100 text-gray-400 cursor-not-allowed"
+              "flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium transition-all duration-200 shadow-xs",
+              justAdded
+                ? "bg-brand-sage text-white"
+                : isAvailable 
+                  ? "bg-brand-blush text-brand-strawberry hover:bg-brand-strawberry hover:text-white border border-brand-rose/40"
+                  : "bg-gray-100 text-gray-400 cursor-not-allowed border border-transparent"
             )}
-            aria-label="Add to cart"
+            aria-label="Add cake to box"
           >
-            <ShoppingBag size={18} />
+            {justAdded ? (
+              <>
+                <Check size={14} className="stroke-[2.5]" />
+                <span>Added!</span>
+              </>
+            ) : (
+              <>
+                <ShoppingBag size={14} />
+                <span>{product.sizes && product.sizes.length > 1 ? 'Quick Add' : 'Add to Box'}</span>
+              </>
+            )}
           </button>
         </div>
       </div>

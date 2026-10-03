@@ -8,7 +8,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
     <div className="min-h-screen flex flex-col bg-brand-softwhite">
       <Navbar />
-      <main className="flex-grow pt-20">
+      <main className="flex-grow pt-28 sm:pt-28">
         {children}
       </main>
       <Footer />
