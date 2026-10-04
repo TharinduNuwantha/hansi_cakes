@@ -342,4 +342,58 @@ app.post('/api/custom-cakes', async (c) => {
   }
 });
 
+// Location Search Proxy
+app.get('/api/location/search', async (c) => {
+  try {
+    const q = c.req.query('q');
+    if (!q) return c.json([]);
+    
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&countrycodes=lk&limit=5&addressdetails=1`;
+    
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'HansiCakesApp/1.0 (contact@hansicakes.com)',
+        'Accept-Language': 'en-US,en;q=0.9'
+      }
+    });
+    
+    if (!res.ok) {
+      console.error('Nominatim API error:', await res.text());
+      return c.json([]);
+    }
+    
+    const data = await res.json();
+    return c.json(data);
+  } catch (error: any) {
+    console.error('Location search error:', error);
+    return c.json([]);
+  }
+});
+
+// Reverse Geocoding Proxy (lat/lng → address)
+app.get('/api/location/reverse', async (c) => {
+  try {
+    const lat = c.req.query('lat');
+    const lng = c.req.query('lng');
+    if (!lat || !lng) return c.json({ error: 'lat and lng required' }, 400);
+
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1`;
+
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'HansiCakesApp/1.0 (contact@hansicakes.com)',
+        'Accept-Language': 'en-US,en;q=0.9'
+      }
+    });
+
+    if (!res.ok) return c.json({ error: 'Geocoding failed' }, 500);
+    const data = await res.json();
+    return c.json(data);
+  } catch (error: any) {
+    console.error('Reverse geocoding error:', error);
+    return c.json({ error: error.message }, 500);
+  }
+});
+
 export default app;
+
