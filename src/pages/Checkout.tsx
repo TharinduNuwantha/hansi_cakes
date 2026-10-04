@@ -57,6 +57,12 @@ const Checkout = () => {
   // Payment State
   const [paymentMethod, setPaymentMethod] = useState<'online' | 'cod' | ''>('');
   const [deliveryMethod, setDeliveryMethod] = useState<'store_delivery' | 'uber' | 'pickme'>('store_delivery');
+  const [cardDetails, setCardDetails] = useState({
+    number: '',
+    expiry: '',
+    cvc: '',
+    name: ''
+  });
 
   // Processing State
   const [isProcessing, setIsProcessing] = useState(false);
@@ -189,6 +195,22 @@ const Checkout = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  const handleCardChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let { name, value } = e.target;
+    
+    // Auto-format card number
+    if (name === 'number') {
+      value = value.replace(/\D/g, '').replace(/(\d{4})/g, '$1 ').trim();
+    }
+    // Auto-format expiry
+    if (name === 'expiry') {
+      value = value.replace(/\D/g, '');
+      if (value.length > 2) value = `${value.slice(0, 2)}/${value.slice(2, 4)}`;
+    }
+    
+    setCardDetails(prev => ({ ...prev, [name]: value }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -206,6 +228,25 @@ const Checkout = () => {
     if (!paymentMethod) {
       setError('Please select a payment method.');
       return;
+    }
+
+    if (paymentMethod === 'online') {
+      if (!cardDetails.name || !cardDetails.number || !cardDetails.expiry || !cardDetails.cvc) {
+        setError('Please fill in all credit card details.');
+        return;
+      }
+      if (cardDetails.number.replace(/\s/g, '').length !== 16) {
+        setError('Please enter a valid 16-digit card number.');
+        return;
+      }
+      if (cardDetails.expiry.length !== 5) {
+        setError('Please enter a valid expiry date (MM/YY).');
+        return;
+      }
+      if (cardDetails.cvc.length < 3) {
+        setError('Please enter a valid CVC.');
+        return;
+      }
     }
 
     if (paymentMethod === 'cod' && distance && distance > DELIVERY_CONFIG.maxCodDistanceKm) {
@@ -455,9 +496,32 @@ const Checkout = () => {
                     </div>
                   </div>
                   {paymentMethod === 'online' && (
-                    <div className="mt-4 ml-7 bg-brand-softwhite p-3 rounded-lg border border-brand-rose/20 text-xs text-brand-charcoal/70 flex items-start">
-                      <AlertCircle size={14} className="mr-1.5 mt-0.5 text-brand-strawberry flex-shrink-0" />
-                      This is a simulated demo payment. No real card is required.
+                    <div className="mt-4 border-t border-brand-rose/20 pt-4">
+                      <div className="bg-brand-softwhite p-3 rounded-lg border border-brand-rose/20 text-xs text-brand-charcoal/70 flex items-start mb-4">
+                        <AlertCircle size={14} className="mr-1.5 mt-0.5 text-brand-strawberry flex-shrink-0" />
+                        This is a simulated demo payment. No real money will be deducted.
+                      </div>
+                      
+                      <div className="space-y-3 cursor-default" onClick={(e) => e.preventDefault()}>
+                        <div>
+                          <label className="block text-xs font-medium text-brand-charcoal mb-1">Cardholder Name</label>
+                          <input type="text" name="name" value={cardDetails.name} onChange={handleCardChange} className="w-full bg-white border border-brand-rose/40 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-strawberry" placeholder="John Doe" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-brand-charcoal mb-1">Card Number</label>
+                          <input type="text" name="number" value={cardDetails.number} onChange={handleCardChange} maxLength={19} className="w-full bg-white border border-brand-rose/40 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-strawberry tracking-widest font-mono" placeholder="0000 0000 0000 0000" />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium text-brand-charcoal mb-1">Expiry Date</label>
+                            <input type="text" name="expiry" value={cardDetails.expiry} onChange={handleCardChange} maxLength={5} className="w-full bg-white border border-brand-rose/40 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-strawberry font-mono" placeholder="MM/YY" />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-brand-charcoal mb-1">CVC</label>
+                            <input type="text" name="cvc" value={cardDetails.cvc} onChange={handleCardChange} maxLength={4} className="w-full bg-white border border-brand-rose/40 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-strawberry font-mono" placeholder="123" />
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </label>
