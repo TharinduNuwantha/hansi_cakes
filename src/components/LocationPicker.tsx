@@ -1,98 +1,118 @@
-import React, { useEffect, useRef } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { APIProvider, Map, useMap } from '@vis.gl/react-google-maps';
+import { MapPin, Loader } from 'lucide-react';
 
-// Fix default marker icons broken by webpack/vite bundling
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAP_API;
 
 interface LocationPickerProps {
-  position: [number, number];
+  position: { lat: number; lng: number };
   onLocationChange: (lat: number, lng: number) => void;
 }
 
-const LocationPicker: React.FC<LocationPickerProps> = ({ position, onLocationChange }) => {
-  const mapRef = useRef<L.Map | null>(null);
-  const markerRef = useRef<L.Marker | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+// Inner component that has access to the map instance
+const DragMap: React.FC<{ position: { lat: number; lng: number }; onLocationChange: (lat: number, lng: number) => void }> = ({
+  position,
+  onLocationChange
+}) => {
+  const map = useMap();
+  const [isDragging, setIsDragging] = useState(false);
+  const isExternalUpdate = useRef(false);
 
+  // When parent updates position (e.g. search), pan map there
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
+    if (map) {
+      isExternalUpdate.current = true;
+      map.panTo(position);
+    }
+  }, [position, map]);
 
-    // Init map centered on Sri Lanka
-    const map = L.map(containerRef.current, {
-      center: position,
-      zoom: 13,
-      zoomControl: true,
-    });
+  // Listen to drag events
+  useEffect(() => {
+    if (!map) return;
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      maxZoom: 19,
-    }).addTo(map);
+    const onDragStart = () => {
+      setIsDragging(true);
+    };
 
-    // Custom pink marker icon
-    const customIcon = L.divIcon({
-      className: '',
-      html: `<div style="
-        width:32px; height:32px;
-        background:#e11d48;
-        border:3px solid white;
-        border-radius:50% 50% 50% 0;
-        transform:rotate(-45deg);
-        box-shadow:0 2px 10px rgba(0,0,0,0.3);
-      "></div>`,
-      iconSize: [32, 32],
-      iconAnchor: [16, 32],
-    });
+    const onDragEnd = () => {
+      setIsDragging(false);
+      const center = map.getCenter();
+      if (center) {
+        onLocationChange(center.lat(), center.lng());
+      }
+    };
 
-    const marker = L.marker(position, {
-      draggable: true,
-      icon: customIcon,
-    }).addTo(map);
-
-    // Drag end → notify parent
-    marker.on('dragend', () => {
-      const { lat, lng } = marker.getLatLng();
-      onLocationChange(lat, lng);
-    });
-
-    // Click on map → move marker + notify parent
-    map.on('click', (e: L.LeafletMouseEvent) => {
-      marker.setLatLng(e.latlng);
-      onLocationChange(e.latlng.lat, e.latlng.lng);
-    });
-
-    mapRef.current = map;
-    markerRef.current = marker;
+    const dragStartListener = map.addListener('dragstart', onDragStart);
+    const dragEndListener = map.addListener('dragend', onDragEnd);
 
     return () => {
-      map.remove();
-      mapRef.current = null;
+      google.maps.event.removeListener(dragStartListener);
+      google.maps.event.removeListener(dragEndListener);
     };
-  }, []);
-
-  // Pan map & move marker when position prop changes externally (e.g. address search)
-  useEffect(() => {
-    if (mapRef.current && markerRef.current) {
-      mapRef.current.setView(position, 15);
-      markerRef.current.setLatLng(position);
-    }
-  }, [position]);
+  }, [map, onLocationChange]);
 
   return (
-    <div
-      ref={containerRef}
-      style={{ height: '300px', width: '100%', borderRadius: '16px', overflow: 'hidden', zIndex: 0 }}
-    />
+    <>
+      {/* Fixed center pin — Uber style */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+        <div className="flex flex-col items-center" style={{ marginTop: '-40px' }}>
+          <div
+            className="transition-transform duration-200"
+            style={{ transform: isDragging ? 'translateY(-10px) scale(1.15)' : 'translateY(0) scale(1)' }}
+          >
+            {/* Pin head */}
+            <div className="w-10 h-10 bg-brand-strawberry rounded-full border-4 border-white shadow-lg flex items-center justify-center">
+              <MapPin size={18} className="text-white" fill="white" />
+            </div>
+          </div>
+          {/* Pin tail */}
+          <div
+            className="w-1 bg-brand-strawberry rounded transition-all duration-200"
+            style={{
+              height: isDragging ? '32px' : '24px',
+              opacity: isDragging ? 0.7 : 1
+            }}
+          />
+          {/* Shadow dot under pin */}
+          <div
+            className="rounded-full bg-black/20 transition-all duration-200"
+            style={{
+              width: isDragging ? '18px' : '12px',
+              height: isDragging ? '6px' : '4px',
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Drag hint overlay when idle */}
+      {!isDragging && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+          <div className="bg-white/90 backdrop-blur-sm text-xs text-brand-charcoal px-3 py-1.5 rounded-full shadow-md border border-gray-100 font-medium">
+            Drag map to move pin
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+const LocationPicker: React.FC<LocationPickerProps> = ({ position, onLocationChange }) => {
+  return (
+    <APIProvider apiKey={GOOGLE_MAPS_API_KEY} libraries={['places']}>
+      <div className="relative w-full h-[300px] rounded-xl overflow-hidden">
+        <Map
+          defaultCenter={position}
+          defaultZoom={14}
+          disableDefaultUI={true}
+          zoomControl={true}
+          gestureHandling="greedy"
+          mapId="hansi-cakes-map"
+          style={{ width: '100%', height: '100%' }}
+        >
+          <DragMap position={position} onLocationChange={onLocationChange} />
+        </Map>
+      </div>
+    </APIProvider>
   );
 };
 

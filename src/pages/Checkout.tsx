@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { formatCurrency } from '../utils/formatters';
 import { calculateDistanceKm, getDeliveryFee, DELIVERY_CONFIG } from '../services/deliveryService';
 import { saveOrder } from '../services/orderService';
-import { MapPin, CreditCard, Banknote, AlertCircle, Loader, Search, Navigation } from 'lucide-react';
+import { MapPin, CreditCard, Banknote, AlertCircle, Loader, Search } from 'lucide-react';
 
 // Lazy load map to avoid SSR issues
 const LocationPicker = lazy(() => import('../components/LocationPicker'));
@@ -35,10 +35,24 @@ const Checkout = () => {
   
   // Search autocomplete state
   const [searchQuery, setSearchQuery] = useState('');
-  const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [suggestions, setSuggestions] = useState<google.maps.places.AutocompletePrediction[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
+
+  // Google Places service refs
+  const autocompleteService = useRef<google.maps.places.AutocompleteService | null>(null);
+  const geocoderRef = useRef<google.maps.Geocoder | null>(null);
+
+  // Initialize Google services once Maps is loaded
+  const initGoogleServices = useCallback(() => {
+    if (!autocompleteService.current && window.google?.maps?.places) {
+      autocompleteService.current = new google.maps.places.AutocompleteService();
+    }
+    if (!geocoderRef.current && window.google?.maps) {
+      geocoderRef.current = new google.maps.Geocoder();
+    }
+  }, []);
 
   // Payment State
   const [paymentMethod, setPaymentMethod] = useState<'online' | 'cod' | ''>('');
@@ -92,70 +106,83 @@ const Checkout = () => {
     }
   }, []);
 
-  // Reverse geocode when user drags / clicks on map
-  const handleMapLocationChange = useCallback(async (lat: number, lng: number) => {
-    applyLocation(lat, lng);
-    setIsReverseGeocoding(true);
-    try {
-      const res = await fetch(`http://127.0.0.1:8787/api/location/reverse?lat=${lat}&lng=${lng}`);
-      if (res.ok) {
-        const data = await res.json();
-        const displayName = data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-        // Only autofill if the user hasn't typed an address yet
-        setManualAddress(prev => prev.trim() !== '' ? prev : displayName);
-      }
-    } catch {
-      // Ignore reverse geocode failures
-    } finally {
-      setIsReverseGeocoding(false);
-    }
-  }, [applyLocation]);
+  // Debounce timer ref for reverse geocoding
+  const reverseGeoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Address search autocomplete (debounced)
+  // Reverse geocode when user drags the map — debounced 900ms so it doesn't fire on every pixel
+  const handleMapLocationChange = useCallback((lat: number, lng: number) => {
+    // Immediately update pin position & delivery fee — no waiting
+    applyLocation(lat, lng);
+
+    // Skip reverse geocoding if user already typed their address manually
+    if (manualAddress.trim() !== '') return;
+
+    // Debounce: only call API after user stops dragging for 900ms
+    if (reverseGeoTimer.current) clearTimeout(reverseGeoTimer.current);
+    reverseGeoTimer.current = setTimeout(async () => {
+      setIsReverseGeocoding(true);
+      try {
+        const res = await fetch(`http://127.0.0.1:8787/api/location/reverse?lat=${lat}&lng=${lng}`);
+        if (res.ok) {
+          const data = await res.json();
+          const displayName = data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+          setManualAddress(prev => prev.trim() !== '' ? prev : displayName);
+        }
+      } catch {
+        // Ignore failures silently
+      } finally {
+        setIsReverseGeocoding(false);
+      }
+    }, 900);
+  }, [applyLocation, manualAddress]);
+
+  // Address search using Google Places Autocomplete
   useEffect(() => {
     if (!searchQuery || searchQuery.length < 3) {
       setSuggestions([]);
       return;
     }
-    const timer = setTimeout(async () => {
+    const timer = setTimeout(() => {
+      initGoogleServices();
+      if (!autocompleteService.current) return;
       setIsSearching(true);
-      try {
-        const res = await fetch(`http://127.0.0.1:8787/api/location/search?q=${encodeURIComponent(searchQuery)}`);
-        if (!res.ok) throw new Error('Failed');
-        const data = await res.json();
-        setSuggestions(Array.isArray(data) ? data : []);
-      } catch {
-        setSuggestions([]);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 600);
+      autocompleteService.current.getPlacePredictions(
+        { input: searchQuery, componentRestrictions: { country: 'lk' } },
+        (predictions, status) => {
+          setIsSearching(false);
+          if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
+            setSuggestions(predictions);
+          } else {
+            setSuggestions([]);
+          }
+        }
+      );
+    }, 300);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, initGoogleServices]);
 
-  // User selects suggestion from dropdown
-  const selectAddress = (place: any) => {
-    const lat = parseFloat(place.lat);
-    const lng = parseFloat(place.lon);
-    setSearchQuery(place.display_name);
-    
-    // Only overwrite exact address if it's currently empty, so we don't wipe out their manual typing
-    setManualAddress(prev => prev.trim() !== '' ? prev : place.display_name);
-    
-    setAddress(place.display_name);
+  // User selects a Google Places suggestion
+  const selectAddress = (place: google.maps.places.AutocompletePrediction) => {
+    setSearchQuery(place.description);
     setShowSuggestions(false);
-    applyLocation(lat, lng);
-  };
+    setIsSearching(true);
 
-  // Use browser GPS
-  const handleUseMyLocation = () => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-      await handleMapLocationChange(coords.latitude, coords.longitude);
-    }, () => {
-      setError('Could not get your location. Please allow location access.');
+    initGoogleServices();
+    if (!geocoderRef.current) { setIsSearching(false); return; }
+
+    geocoderRef.current.geocode({ placeId: place.place_id }, (results, status) => {
+      setIsSearching(false);
+      if (status === 'OK' && results && results[0]) {
+        const loc = results[0].geometry.location;
+        const lat = loc.lat();
+        const lng = loc.lng();
+        setManualAddress(prev => prev.trim() !== '' ? prev : place.description);
+        setAddress(place.description);
+        applyLocation(lat, lng);
+      }
     });
   };
+
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -166,8 +193,13 @@ const Checkout = () => {
     e.preventDefault();
     setError('');
 
-    if (!formData.name || !formData.phone || !address || !location) {
-      setError('Please fill in all required fields and select or pin your delivery location on the map.');
+    if (!formData.name || !formData.phone || (!address && !location)) {
+      setError('Please provide your delivery address or pin it on the map.');
+      return;
+    }
+
+    if (!location) {
+      setError('Please pin your location on the map below so we can calculate your delivery fee.');
       return;
     }
 
@@ -263,43 +295,56 @@ const Checkout = () => {
               </h2>
 
               {/* Manual full address text input */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-brand-charcoal mb-1">
-                  1. Your Exact Delivery Address * <span className="text-brand-charcoal/50 font-normal">(type manually)</span>
+              <div className="mb-8">
+                <label className="block text-sm font-medium text-brand-charcoal mb-2">
+                  Delivery Address *
                 </label>
-                <input
-                  type="text"
-                  placeholder='e.g. 106/2 Bithale Pahalagama Sudukanda, Abbepussa'
+                <textarea
+                  placeholder='e.g. 106/2 Bothale Pahalagama Sudukanda, Ambepussa'
                   value={manualAddress}
                   onChange={(e) => {
                     setManualAddress(e.target.value);
                     setAddress(e.target.value);
                   }}
-                  className="w-full bg-brand-softwhite border border-brand-rose/40 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-strawberry/50"
+                  rows={2}
+                  className="w-full bg-brand-softwhite border border-brand-rose/40 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-strawberry/50 resize-none"
                 />
-                <p className="text-xs text-brand-charcoal/60 mt-1 ml-1">
-                  You can type any address — house number, road, area, city.
-                </p>
+                {isReverseGeocoding && (
+                  <p className="text-xs text-brand-strawberry mt-1.5 flex items-center gap-1.5 animate-pulse">
+                    <Loader size={12} className="animate-spin" /> Finding address from map...
+                  </p>
+                )}
+              </div>
+
+              <div className="relative flex py-4 items-center mb-8 mt-[-10px]">
+                <div className="flex-grow border-t border-gray-300"></div>
+                <span className="flex-shrink-0 mx-4 bg-brand-blush text-brand-strawberry text-xs font-bold uppercase tracking-widest px-4 py-1.5 rounded-full shadow-sm border border-brand-rose/40">OR</span>
+                <div className="flex-grow border-t border-gray-300"></div>
               </div>
 
               {/* Map Location Section */}
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-brand-charcoal mb-2">
-                  2. Pin your location on the map <span className="text-brand-charcoal/50 font-normal">(for delivery fee calculation)</span>
-                </label>
+              <div className="mb-6 bg-brand-softwhite/50 border border-brand-rose/20 rounded-2xl p-4 md:p-5">
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-brand-charcoal">
+                    Pin Location on Map
+                  </label>
+                  <p className="text-xs text-brand-charcoal/60 mt-0.5">
+                    Drag the map to move the pin to your exact location.
+                  </p>
+                </div>
                 
-                {/* Search box to move map */}
+                {/* Search box to move map (styled as a utility) */}
                 <div className="relative mb-3">
                   <input
                     type="text"
-                    placeholder="Search city, town or area to jump map..."
+                    placeholder="Search for a city or landmark to jump map..."
                     value={searchQuery}
                     onChange={(e) => { setSearchQuery(e.target.value); setShowSuggestions(true); }}
                     onFocus={() => setShowSuggestions(true)}
-                    className="w-full bg-brand-softwhite border border-brand-rose/40 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-strawberry/50"
+                    className="w-full bg-white border border-gray-200 shadow-sm rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:border-brand-strawberry focus:ring-1 focus:ring-brand-strawberry"
                     onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
                   />
-                  <Search size={18} className="absolute left-3.5 top-3 text-brand-charcoal/50" />
+                  <Search size={16} className="absolute left-3.5 top-3 text-brand-charcoal/40" />
                   {isSearching && (
                     <div className="absolute right-3.5 top-3">
                       <Loader size={16} className="animate-spin text-brand-strawberry" />
@@ -314,16 +359,16 @@ const Checkout = () => {
 
                   {showSuggestions && suggestions.length > 0 && (
                     <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-60 overflow-y-auto">
-                      {suggestions.map((place, idx) => (
+                      {suggestions.map((place) => (
                         <div
-                          key={idx}
+                          key={place.place_id}
                           className="px-4 py-3 hover:bg-brand-blush/20 cursor-pointer text-sm text-brand-charcoal border-b border-gray-50 last:border-0 flex items-start"
                           onClick={() => selectAddress(place)}
                         >
                           <MapPin size={16} className="text-brand-strawberry mr-2 mt-0.5 flex-shrink-0" />
                           <div>
-                            <span className="block font-medium">{place.display_name.split(',')[0]}</span>
-                            <span className="block text-xs text-brand-charcoal/60 mt-0.5">{place.display_name.split(',').slice(1).join(',')}</span>
+                            <span className="block font-medium">{place.structured_formatting?.main_text ?? place.description.split(',')[0]}</span>
+                            <span className="block text-xs text-brand-charcoal/60 mt-0.5">{place.structured_formatting?.secondary_text ?? place.description.split(',').slice(1).join(',')}</span>
                           </div>
                         </div>
                       ))}
@@ -331,36 +376,23 @@ const Checkout = () => {
                   )}
                 </div>
 
-                {/* GPS button */}
-                <button
-                  type="button"
-                  onClick={handleUseMyLocation}
-                  className="mb-3 flex items-center gap-2 text-sm text-brand-strawberry font-medium hover:underline ml-1"
-                >
-                  <Navigation size={15} /> Use my current location
-                </button>
-
                 {/* Interactive map */}
-                <div className="rounded-2xl overflow-hidden border border-brand-rose/20 shadow-sm relative">
-                  {isReverseGeocoding && (
-                    <div className="absolute inset-0 z-10 bg-white/70 flex items-center justify-center rounded-2xl">
-                      <Loader size={24} className="animate-spin text-brand-strawberry" />
-                    </div>
-                  )}
+                <div className="rounded-xl overflow-hidden border border-gray-200 shadow-sm relative">
+
                   <Suspense fallback={
-                    <div className="h-[300px] bg-brand-softwhite flex items-center justify-center rounded-2xl">
+                    <div className="h-[300px] bg-brand-softwhite flex items-center justify-center rounded-xl">
                       <Loader size={22} className="animate-spin text-brand-strawberry" />
                     </div>
                   }>
                     <LocationPicker
-                      position={mapPosition}
+                      position={{ lat: mapPosition[0], lng: mapPosition[1] }}
                       onLocationChange={handleMapLocationChange}
                     />
                   </Suspense>
                 </div>
-                <p className="text-xs text-brand-charcoal/60 mt-2 ml-1 flex items-center gap-1 mb-5">
+                <p className="text-xs text-brand-charcoal/60 mt-3 text-center sm:text-left flex items-center justify-center sm:justify-start gap-1">
                   <MapPin size={12} className="text-brand-strawberry" />
-                  Click anywhere on the map or drag the pin to set your exact delivery location.
+                  Drag the pin to set your exact delivery location.
                 </p>
               </div>
 
