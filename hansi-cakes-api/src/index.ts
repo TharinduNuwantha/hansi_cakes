@@ -471,6 +471,45 @@ app.get('/api/location/reverse', async (c) => {
 // ADMIN ROUTES
 // -----------------------------------------
 
+const authMiddleware = async (c: any, next: any) => {
+  const authHeader = c.req.header('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded: any = jwt.verify(token, c.env.JWT_SECRET || 'fallback_secret');
+    c.set('user', decoded);
+    await next();
+  } catch (err) {
+    return c.json({ error: 'Invalid token' }, 401);
+  }
+};
+
+app.get('/api/user/orders', authMiddleware, async (c) => {
+  try {
+    const user = c.get('user');
+    const { results } = await c.env.DB.prepare(`
+      SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC
+    `).bind(user.id).all();
+    
+    // Fetch items for each order
+    const ordersWithItems = await Promise.all(results.map(async (order: any) => {
+      const { results: items } = await c.env.DB.prepare(`
+        SELECT oi.*, p.name as product_name, p.image_url 
+        FROM order_items oi
+        LEFT JOIN products p ON oi.product_id = p.id
+        WHERE oi.order_id = ?
+      `).bind(order.id).all();
+      return { ...order, items };
+    }));
+    
+    return c.json(ordersWithItems);
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
 const adminMiddleware = async (c: any, next: any) => {
   const authHeader = c.req.header('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {

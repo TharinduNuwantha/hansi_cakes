@@ -84,3 +84,23 @@ export const getOrderById = async (orderId: string): Promise<Order | undefined> 
     }, 500);
   });
 };
+
+export const getUserOrders = async (token: string) => {
+  try {
+    const response = await fetch(`${API_URL}/user/orders`, {
+      method: 'GET',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      }
+    });
+
+    if (response.ok) {
+      return await response.json();
+    }
+    return [];
+  } catch (error) {
+    console.error('Failed to fetch user orders', error);
+    return [];
+  }
+};

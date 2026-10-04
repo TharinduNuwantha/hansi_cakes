@@ -6,6 +6,7 @@ import CakeDetails from './pages/CakeDetails';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import OrderSuccess from './pages/OrderSuccess';
+import Orders from './pages/Orders';
 import Favorites from './pages/Favorites';
 import About from './pages/About';
 import Contact from './pages/Contact';
@@ -82,6 +83,7 @@ function App() {
                       <Route path="/cart" element={<Cart />} />
                       <Route path="/checkout" element={<Checkout />} />
                       <Route path="/order-success/:orderId" element={<OrderSuccess />} />
+                      <Route path="/orders" element={<Orders />} />
                       <Route path="/favorites" element={<Favorites />} />
                       <Route path="/about" element={<About />} />
                       <Route path="/contact" element={<Contact />} />
