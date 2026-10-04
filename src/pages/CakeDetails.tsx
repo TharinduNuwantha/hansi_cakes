@@ -7,6 +7,7 @@ import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { ArrowLeft, Heart, Info, Minus, Plus, ShoppingBag, Star, Clock } from 'lucide-react';
 import clsx from 'clsx';
+import toast from 'react-hot-toast';
 
 const CakeDetails = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -65,7 +66,13 @@ const CakeDetails = () => {
 
   const handleAddToCart = () => {
     addToCart(product, quantity, selectedSize, message);
-    alert('Added to your sweet box!');
+    toast.success(
+      <div className="flex flex-col">
+        <span className="font-semibold text-brand-charcoal">{product.name}</span>
+        <span className="text-sm text-brand-charcoal/70">Added to your sweet box!</span>
+      </div>,
+      { duration: 3000 }
+    );
   };
 
   return (

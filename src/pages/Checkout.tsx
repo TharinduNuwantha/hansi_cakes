@@ -6,6 +6,7 @@ import { formatCurrency } from '../utils/formatters';
 import { calculateDistanceKm, getDeliveryFee, DELIVERY_CONFIG } from '../services/deliveryService';
 import { saveOrder } from '../services/orderService';
 import { MapPin, CreditCard, Banknote, AlertCircle, Loader, Search } from 'lucide-react';
+import { useMapsLibrary } from '@vis.gl/react-google-maps';
 
 // Lazy load map to avoid SSR issues
 const LocationPicker = lazy(() => import('../components/LocationPicker'));
@@ -40,19 +41,22 @@ const Checkout = () => {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
 
-  // Google Places service refs
-  const autocompleteService = useRef<google.maps.places.AutocompleteService | null>(null);
-  const geocoderRef = useRef<google.maps.Geocoder | null>(null);
+  const placesLibrary = useMapsLibrary('places');
+  const geocodingLibrary = useMapsLibrary('geocoding');
 
-  // Initialize Google services once Maps is loaded
-  const initGoogleServices = useCallback(() => {
-    if (!autocompleteService.current && window.google?.maps?.places) {
-      autocompleteService.current = new google.maps.places.AutocompleteService();
+  // Google Places service instances
+  const [autocompleteService, setAutocompleteService] = useState<google.maps.places.AutocompleteService | null>(null);
+  const [geocoderService, setGeocoderService] = useState<google.maps.Geocoder | null>(null);
+
+  // Initialize Google services once libraries are loaded by the APIProvider
+  useEffect(() => {
+    if (placesLibrary && !autocompleteService) {
+      setAutocompleteService(new placesLibrary.AutocompleteService());
     }
-    if (!geocoderRef.current && window.google?.maps) {
-      geocoderRef.current = new google.maps.Geocoder();
+    if (geocodingLibrary && !geocoderService) {
+      setGeocoderService(new geocodingLibrary.Geocoder());
     }
-  }, []);
+  }, [placesLibrary, geocodingLibrary, autocompleteService, geocoderService]);
 
   // Payment State
   const [paymentMethod, setPaymentMethod] = useState<'online' | 'cod' | ''>('');
@@ -146,37 +150,89 @@ const Checkout = () => {
   useEffect(() => {
     if (!searchQuery || searchQuery.length < 3) {
       setSuggestions([]);
+      setIsSearching(false);
       return;
     }
+    
+    setIsSearching(true); // Set searching state immediately so we don't show "No results found" prematurely
+    
     const timer = setTimeout(() => {
-      initGoogleServices();
-      if (!autocompleteService.current) return;
-      setIsSearching(true);
-      autocompleteService.current.getPlacePredictions(
-        { input: searchQuery, componentRestrictions: { country: 'lk' } },
+      if (!autocompleteService) {
+        // If Google completely fails to load, fallback immediately
+        fetchNominatimFallback(searchQuery);
+        return;
+      }
+      
+      autocompleteService.getPlacePredictions(
+        { input: searchQuery }, // removed country: 'lk' just in case it was too restrictive
         (predictions, status) => {
-          setIsSearching(false);
-          if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
+          
+          if (status !== 'OK') {
+             console.error("Google Places API Error Status:", status);
+          }
+
+          if ((status === 'OK' || status === google?.maps?.places?.PlacesServiceStatus?.OK) && predictions && predictions.length > 0) {
+            setIsSearching(false);
             setSuggestions(predictions);
           } else {
-            setSuggestions([]);
+            // Fallback to Nominatim if Google denies request or gives zero results
+            fetchNominatimFallback(searchQuery);
           }
         }
       );
     }, 300);
-    return () => clearTimeout(timer);
-  }, [searchQuery, initGoogleServices]);
+    
+    // Fallback function
+    const fetchNominatimFallback = async (query: string) => {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=lk&limit=5`);
+        const data = await res.json();
+        
+        if (data && data.length > 0) {
+          // Map Nominatim results to match Google's AutocompletePrediction interface for the UI
+          const mockPredictions: any[] = data.map((item: any) => ({
+            place_id: `nominatim_${item.place_id}`,
+            description: item.display_name,
+            structured_formatting: {
+              main_text: item.name || query,
+              secondary_text: item.display_name.replace(item.name + ', ', '')
+            },
+            // Store lat/lon in a hidden property for selection
+            _nominatim_lat: parseFloat(item.lat),
+            _nominatim_lon: parseFloat(item.lon)
+          }));
+          setSuggestions(mockPredictions);
+        } else {
+          setSuggestions([]);
+        }
+      } catch (err) {
+        console.error("Nominatim fallback failed:", err);
+        setSuggestions([]);
+      } finally {
+        setIsSearching(false);
+      }
+    };
 
-  // User selects a Google Places suggestion
-  const selectAddress = (place: google.maps.places.AutocompletePrediction) => {
+    return () => clearTimeout(timer);
+  }, [searchQuery, autocompleteService]);
+
+  // User selects a suggestion (either from Google or Nominatim)
+  const selectAddress = (place: any) => {
     setSearchQuery(place.description);
     setShowSuggestions(false);
     setIsSearching(true);
 
-    initGoogleServices();
-    if (!geocoderRef.current) { setIsSearching(false); return; }
+    // If it's a Nominatim fallback result, we already have the coordinates!
+    if (place._nominatim_lat && place._nominatim_lon) {
+       setIsSearching(false);
+       setMapPosition([place._nominatim_lat, place._nominatim_lon]);
+       setLocation({ lat: place._nominatim_lat, lng: place._nominatim_lon });
+       return;
+    }
 
-    geocoderRef.current.geocode({ placeId: place.place_id }, (results, status) => {
+    if (!geocoderService) { setIsSearching(false); return; }
+
+    geocoderService.geocode({ placeId: place.place_id }, (results, status) => {
       setIsSearching(false);
       if (status === 'OK' && results && results[0]) {
         const loc = results[0].geometry.location;

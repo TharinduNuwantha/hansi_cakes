@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Phone, Mail, Heart, Sparkles, MessageCircle, ArrowRight } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 const Footer = () => {
   return (
@@ -21,7 +22,7 @@ const Footer = () => {
             </div>
             
             <div className="lg:col-span-5">
-              <form onSubmit={(e) => { e.preventDefault(); alert("Welcome to the Hansi Sweet Club! 🌸"); }} className="flex gap-2">
+              <form onSubmit={(e) => { e.preventDefault(); toast.success("Welcome to the Hansi Sweet Club! 🌸"); }} className="flex gap-2">
                 <input 
                   type="email" 
                   required

@@ -1,4 +1,5 @@
 import { MapPin, Phone, Mail, Heart, MessageCircle } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 const Contact = () => {
   return (
@@ -59,7 +60,7 @@ const Contact = () => {
           </div>
 
           <div>
-            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); alert("Message sent!"); }}>
+            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); toast.success("Message sent! We'll get back to you soon."); }}>
               <div>
                 <label className="block text-sm font-medium text-brand-charcoal mb-1">Name</label>
                 <input required type="text" className="w-full bg-brand-softwhite border border-brand-rose/40 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-strawberry/50" />

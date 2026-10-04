@@ -98,21 +98,19 @@ const DragMap: React.FC<{ position: { lat: number; lng: number }; onLocationChan
 
 const LocationPicker: React.FC<LocationPickerProps> = ({ position, onLocationChange }) => {
   return (
-    <APIProvider apiKey={GOOGLE_MAPS_API_KEY} libraries={['places']}>
-      <div className="relative w-full h-[300px] rounded-xl overflow-hidden">
-        <Map
-          defaultCenter={position}
-          defaultZoom={14}
-          disableDefaultUI={true}
-          zoomControl={true}
-          gestureHandling="greedy"
-          mapId="hansi-cakes-map"
-          style={{ width: '100%', height: '100%' }}
-        >
-          <DragMap position={position} onLocationChange={onLocationChange} />
-        </Map>
-      </div>
-    </APIProvider>
+    <div className="relative w-full h-[300px] rounded-xl overflow-hidden">
+      <Map
+        defaultCenter={position}
+        defaultZoom={14}
+        disableDefaultUI={true}
+        zoomControl={true}
+        gestureHandling="greedy"
+        mapId="hansi-cakes-map"
+        style={{ width: '100%', height: '100%' }}
+      >
+        <DragMap position={position} onLocationChange={onLocationChange} />
+      </Map>
+    </div>
   );
 };
 

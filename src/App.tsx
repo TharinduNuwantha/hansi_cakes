@@ -27,14 +27,38 @@ import { CartProvider } from './context/CartContext';
 import { FavoritesProvider } from './context/FavoritesContext';
 import { OrderProvider } from './context/OrderContext';
 import { AuthProvider } from './context/AuthContext';
+import { Toaster } from 'react-hot-toast';
+import { APIProvider } from '@vis.gl/react-google-maps';
+
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAP_API || '';
 
 function App() {
   return (
     <Router>
-      <AuthProvider>
-        <OrderProvider>
-          <CartProvider>
-            <FavoritesProvider>
+      <APIProvider apiKey={GOOGLE_MAPS_API_KEY} libraries={['places']}>
+        <AuthProvider>
+          <OrderProvider>
+            <CartProvider>
+              <FavoritesProvider>
+              <Toaster 
+                position="top-center"
+                toastOptions={{
+                  style: {
+                    background: '#ffffff',
+                    color: '#2d2d2d',
+                    fontFamily: 'Inter, sans-serif',
+                    borderRadius: '16px',
+                    boxShadow: '0 10px 40px -10px rgba(0,0,0,0.1)',
+                    border: '1px solid #FFE4E6',
+                  },
+                  success: {
+                    iconTheme: {
+                      primary: '#10b981', // emerald-500 (positive green)
+                      secondary: '#ffffff',
+                    },
+                  },
+                }}
+              />
               <Routes>
                 {/* Admin Routes */}
                 <Route path="/admin" element={<AdminLayout />}>
@@ -72,6 +96,7 @@ function App() {
           </CartProvider>
         </OrderProvider>
       </AuthProvider>
+      </APIProvider>
     </Router>
   );
 }
