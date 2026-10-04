@@ -23383,12 +23383,13 @@ app.get("/api/products", async (c) => {
 app.post("/api/orders", async (c) => {
   try {
     const orderData = await c.req.json();
-    const orderId = `HC-\${Date.now()}`;
+    const orderId = `HC-${Date.now()}`;
+    const orderUuid = crypto.randomUUID();
     await c.env.DB.prepare(`
       INSERT INTO orders (id, user_id, order_number, subtotal, delivery_fee, total_amount, payment_method, delivery_date)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
-      crypto.randomUUID(),
+      orderUuid,
       orderData.user_id,
       orderId,
       orderData.subtotal,
@@ -23397,6 +23398,15 @@ app.post("/api/orders", async (c) => {
       orderData.payment_method,
       orderData.delivery_date
     ).run();
+    if (orderData.items && Array.isArray(orderData.items)) {
+      const stmt = c.env.DB.prepare(`INSERT INTO order_items (id, order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?, ?)`);
+      const stmts = orderData.items.map(
+        (item) => stmt.bind(crypto.randomUUID(), orderUuid, item.product_id, item.quantity, item.unit_price)
+      );
+      if (stmts.length > 0) {
+        await c.env.DB.batch(stmts);
+      }
+    }
     return c.json({ success: true, orderNumber: orderId });
   } catch (e) {
     return c.json({ error: e.message }, 500);

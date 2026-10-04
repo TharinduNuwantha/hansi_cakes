@@ -7,12 +7,12 @@ const API_URL = 'http://127.0.0.1:8787/api';
 export const saveOrder = async (orderData: Omit<Order, 'orderId' | 'createdAt' | 'orderStatus'>): Promise<Order> => {
   try {
     const payload = {
-      user_id: 'guest',
-      subtotal: orderData.total - orderData.deliveryFee, // Simplified
-      delivery_fee: orderData.deliveryFee,
-      total_amount: orderData.total,
+      user_id: (orderData as any).userId || 'guest',
+      subtotal: orderData.subtotal, 
+      delivery_fee: typeof orderData.deliveryFee === 'number' ? orderData.deliveryFee : 0,
+      total_amount: typeof orderData.total === 'number' ? orderData.total : orderData.subtotal,
       payment_method: orderData.paymentMethod,
-      delivery_date: orderData.deliveryDate,
+      delivery_date: (orderData as any).deliveryDate || new Date().toISOString(),
       items: orderData.items.map(item => ({
         product_id: item.product.id,
         quantity: item.quantity,

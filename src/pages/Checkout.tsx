@@ -320,6 +320,7 @@ const Checkout = () => {
       const totalValue: number | string = deliveryFee === 'external' ? 'Calculated on dispatch' : (cartTotal + (deliveryFee as number));
 
       const orderData = {
+        userId: user?.id,
         customer: {
           name: formData.name,
           phone: formData.phone,
@@ -336,7 +337,8 @@ const Checkout = () => {
         subtotal: cartTotal,
         total: totalValue as any,
         estimatedDelivery: '1-2 hours after dispatch',
-        notes: formData.addressNotes
+        notes: formData.addressNotes,
+        deliveryDate: new Date().toISOString()
       };
 
       const savedOrder = await saveOrder(orderData);
