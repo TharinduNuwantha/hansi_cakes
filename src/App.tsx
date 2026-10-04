@@ -29,18 +29,21 @@ import { OrderProvider } from './context/OrderContext';
 import { AuthProvider } from './context/AuthContext';
 import { Toaster } from 'react-hot-toast';
 import { APIProvider } from '@vis.gl/react-google-maps';
+import { GoogleOAuthProvider } from '@react-oauth/google';
 
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAP_API || '';
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'placeholder-client-id';
 
 function App() {
   return (
     <Router>
       <APIProvider apiKey={GOOGLE_MAPS_API_KEY} libraries={['places']}>
-        <AuthProvider>
-          <OrderProvider>
-            <CartProvider>
-              <FavoritesProvider>
-              <Toaster 
+        <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+          <AuthProvider>
+            <OrderProvider>
+              <CartProvider>
+                <FavoritesProvider>
+                <Toaster 
                 position="top-center"
                 toastOptions={{
                   style: {
@@ -92,10 +95,11 @@ function App() {
                   </Layout>
                 } />
               </Routes>
-            </FavoritesProvider>
-          </CartProvider>
-        </OrderProvider>
-      </AuthProvider>
+              </FavoritesProvider>
+            </CartProvider>
+          </OrderProvider>
+        </AuthProvider>
+        </GoogleOAuthProvider>
       </APIProvider>
     </Router>
   );

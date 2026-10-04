@@ -19,6 +19,15 @@ export const authService = {
     return res.json();
   },
 
+  async googleLogin(token: string) {
+    const res = await fetch(`${API_URL}/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token })
+    });
+    return res.json();
+  },
+
   async verify(token: string) {
     const res = await fetch(`${API_URL}/verify`, {
       method: 'POST',

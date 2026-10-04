@@ -3,12 +3,14 @@ import { cors } from 'hono/cors';
 import { createHash } from 'node:crypto';
 import * as bcrypt from 'bcryptjs';
 import * as jwt from 'jsonwebtoken';
+import { OAuth2Client } from 'google-auth-library';
 
 type Bindings = {
   DB: D1Database;
   CLOUDINARY_URL: string;
   JWT_SECRET: string;
   BREVO_API_KEY: string;
+  GOOGLE_CLIENT_ID: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();
@@ -132,6 +134,64 @@ app.post('/api/auth/login', async (c) => {
     return c.json({
       success: true,
       token,
+      user: {
+        id: user.id,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        email: user.email,
+        role: user.role
+      }
+    });
+  } catch (error: any) {
+    return c.json({ error: error.message }, 500);
+  }
+});
+
+// Google Login
+app.post('/api/auth/google', async (c) => {
+  try {
+    const { token } = await c.req.json();
+    const client = new OAuth2Client(c.env.GOOGLE_CLIENT_ID || 'fallback_client_id');
+    
+    const ticket = await client.verifyIdToken({
+      idToken: token,
+      audience: c.env.GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email) {
+      return c.json({ error: "Invalid Google token" }, 401);
+    }
+
+    const email = payload.email;
+    const firstName = payload.given_name || '';
+    const lastName = payload.family_name || '';
+
+    let user: any = await c.env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+    
+    if (!user) {
+      const userId = crypto.randomUUID();
+      const randomPassword = crypto.randomUUID();
+      const passwordHash = await bcrypt.hash(randomPassword, 10);
+      
+      await c.env.DB.prepare(`
+        INSERT INTO users (id, first_name, last_name, email, phone, password_hash, role, is_verified)
+        VALUES (?, ?, ?, ?, ?, ?, 'customer', 1)
+      `).bind(userId, firstName, lastName, email, '', passwordHash).run();
+      
+      user = await c.env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
+    } else if (user.is_verified === 0) {
+      await c.env.DB.prepare("UPDATE users SET is_verified = 1 WHERE id = ?").bind(user.id).run();
+    }
+    
+    const jwtToken = jwt.sign(
+      { id: user.id, email: user.email, role: user.role },
+      c.env.JWT_SECRET || 'fallback_secret',
+      { expiresIn: '24h' }
+    );
+    
+    return c.json({
+      success: true,
+      token: jwtToken,
       user: {
         id: user.id,
         first_name: user.first_name,
@@ -392,6 +452,192 @@ app.get('/api/location/reverse', async (c) => {
   } catch (error: any) {
     console.error('Reverse geocoding error:', error);
     return c.json({ error: error.message }, 500);
+  }
+});
+
+// -----------------------------------------
+// ADMIN ROUTES
+// -----------------------------------------
+
+const adminMiddleware = async (c: any, next: any) => {
+  const authHeader = c.req.header('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded: any = jwt.verify(token, c.env.JWT_SECRET || 'fallback_secret');
+    if (decoded.role !== 'admin') {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+    c.set('user', decoded);
+    await next();
+  } catch (err) {
+    return c.json({ error: 'Invalid token' }, 401);
+  }
+};
+
+// Dashboard Stats
+app.get('/api/admin/dashboard', adminMiddleware, async (c) => {
+  try {
+    const revenueResult: any = await c.env.DB.prepare("SELECT SUM(total_amount) as total FROM orders WHERE payment_status = 'paid'").first();
+    const ordersCount: any = await c.env.DB.prepare("SELECT COUNT(*) as count FROM orders").first();
+    const usersCount: any = await c.env.DB.prepare("SELECT COUNT(*) as count FROM users WHERE role = 'customer'").first();
+    
+    // Recent orders
+    const { results: recentOrders } = await c.env.DB.prepare(`
+      SELECT o.*, u.first_name, u.last_name 
+      FROM orders o 
+      LEFT JOIN users u ON o.user_id = u.id 
+      ORDER BY o.created_at DESC 
+      LIMIT 5
+    `).all();
+
+    return c.json({
+      totalRevenue: revenueResult?.total || 0,
+      totalOrders: ordersCount?.count || 0,
+      totalUsers: usersCount?.count || 0,
+      recentOrders
+    });
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
+// Admin Orders
+app.get('/api/admin/orders', adminMiddleware, async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(`
+      SELECT o.*, u.first_name, u.last_name, u.email 
+      FROM orders o 
+      LEFT JOIN users u ON o.user_id = u.id 
+      ORDER BY o.created_at DESC
+    `).all();
+    return c.json(results);
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
+app.put('/api/admin/orders/:id/status', adminMiddleware, async (c) => {
+  try {
+    const orderId = c.req.param('id');
+    const { status, paymentStatus } = await c.req.json();
+    
+    const updates = [];
+    const params = [];
+    if (status) {
+      updates.push('order_status = ?');
+      params.push(status);
+    }
+    if (paymentStatus) {
+      updates.push('payment_status = ?');
+      params.push(paymentStatus);
+    }
+    
+    if (updates.length > 0) {
+      params.push(orderId);
+      await c.env.DB.prepare(`UPDATE orders SET ${updates.join(', ')} WHERE id = ?`).bind(...params).run();
+    }
+    
+    return c.json({ success: true });
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
+// Admin Products
+app.get('/api/admin/products', adminMiddleware, async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare("SELECT * FROM products ORDER BY created_at DESC").all();
+    return c.json(results);
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
+app.post('/api/admin/products', adminMiddleware, async (c) => {
+  try {
+    const formData = await c.req.parseBody();
+    let imageUrl = '';
+    
+    if (formData.image instanceof File) {
+      imageUrl = await uploadToCloudinary(formData.image, c.env.CLOUDINARY_URL);
+    }
+    
+    const productId = crypto.randomUUID();
+    const slug = (formData.name as string).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    
+    await c.env.DB.prepare(`
+      INSERT INTO products (id, name, slug, short_description, description, base_price, image_url, availability, is_active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      productId,
+      formData.name,
+      slug,
+      formData.short_description || '',
+      formData.description || '',
+      Number(formData.base_price),
+      imageUrl,
+      formData.availability || 'AVAILABLE',
+      formData.is_active === 'true' ? 1 : 0
+    ).run();
+
+    return c.json({ success: true, productId });
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
+app.put('/api/admin/products/:id', adminMiddleware, async (c) => {
+  try {
+    const productId = c.req.param('id');
+    const formData = await c.req.parseBody();
+    
+    let imageUrl = formData.existing_image_url as string;
+    
+    if (formData.image instanceof File) {
+      imageUrl = await uploadToCloudinary(formData.image, c.env.CLOUDINARY_URL);
+    }
+    
+    await c.env.DB.prepare(`
+      UPDATE products 
+      SET name = ?, short_description = ?, description = ?, base_price = ?, image_url = ?, availability = ?, is_active = ?
+      WHERE id = ?
+    `).bind(
+      formData.name,
+      formData.short_description || '',
+      formData.description || '',
+      Number(formData.base_price),
+      imageUrl,
+      formData.availability || 'AVAILABLE',
+      formData.is_active === 'true' ? 1 : 0,
+      productId
+    ).run();
+
+    return c.json({ success: true });
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
+app.delete('/api/admin/products/:id', adminMiddleware, async (c) => {
+  try {
+    const productId = c.req.param('id');
+    await c.env.DB.prepare("DELETE FROM products WHERE id = ?").bind(productId).run();
+    return c.json({ success: true });
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
+// Admin Users
+app.get('/api/admin/users', adminMiddleware, async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare("SELECT id, first_name, last_name, email, phone, role, is_verified, created_at FROM users ORDER BY created_at DESC").all();
+    return c.json(results);
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
   }
 });
 

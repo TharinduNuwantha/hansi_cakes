@@ -3,23 +3,25 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
 import { LogIn, Mail, Lock } from 'lucide-react';
+import { GoogleLogin } from '@react-oauth/google';
+import toast from 'react-hot-toast';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get('redirect') || '/';
 
   // If already logged in, redirect immediately
   useEffect(() => {
-    if (useAuth().isAuthenticated) {
+    if (isAuthenticated) {
       navigate(redirect);
     }
-  }, [useAuth().isAuthenticated, navigate, redirect]);
+  }, [isAuthenticated, navigate, redirect]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,6 +41,26 @@ export default function Login() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleGoogleLoginSuccess = async (credentialResponse: any) => {
+    try {
+      if (credentialResponse.credential) {
+        const res = await authService.googleLogin(credentialResponse.credential);
+        if (res.error) {
+          setError(res.error);
+        } else {
+          login(res.user, res.token);
+          navigate(redirect);
+        }
+      }
+    } catch (err: any) {
+      setError('Google login failed. Please try again.');
+    }
+  };
+
+  const handleGoogleLoginError = () => {
+    setError('Google login failed. Please try again.');
   };
 
   return (
@@ -106,6 +128,22 @@ export default function Login() {
             )}
           </button>
         </form>
+
+        <div className="mt-6 flex items-center justify-between">
+          <span className="border-b w-1/5 border-slate-200"></span>
+          <span className="text-xs text-center text-slate-500 uppercase font-medium">or continue with</span>
+          <span className="border-b w-1/5 border-slate-200"></span>
+        </div>
+
+        <div className="mt-6 flex justify-center">
+          <GoogleLogin
+            onSuccess={handleGoogleLoginSuccess}
+            onError={handleGoogleLoginError}
+            theme="outline"
+            size="large"
+            width="100%"
+          />
+        </div>
 
         <div className="mt-8 pt-6 border-t border-slate-100 text-center">
           <p className="text-slate-600 text-sm">
