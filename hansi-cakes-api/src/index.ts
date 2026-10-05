@@ -680,8 +680,11 @@ app.post('/api/admin/products', adminMiddleware, async (c) => {
     const slug = (formData.name as string).toLowerCase().replace(/[^a-z0-9]+/g, '-');
     
     await c.env.DB.prepare(`
-      INSERT INTO products (id, name, slug, short_description, description, base_price, image_url, availability, is_active)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO products (
+        id, name, slug, short_description, description, base_price, image_url, availability, is_active,
+        sizes, flavor, weight, servings, ingredients, allergens, tags, preparation_time, delivery_time, is_customizable, category_id
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       productId,
       formData.name,
@@ -691,7 +694,18 @@ app.post('/api/admin/products', adminMiddleware, async (c) => {
       Number(formData.base_price),
       imageUrl,
       formData.availability || 'AVAILABLE',
-      formData.is_active === 'true' ? 1 : 0
+      formData.is_active === 'true' ? 1 : 0,
+      formData.sizes || '',
+      formData.flavor || '',
+      formData.weight || '',
+      formData.servings || '',
+      formData.ingredients || '',
+      formData.allergens || '',
+      formData.tags || '',
+      formData.preparation_time || '',
+      formData.delivery_time || '',
+      formData.is_customizable === 'true' ? 1 : 0,
+      formData.category_id || 'cat_1'
     ).run();
 
     return c.json({ success: true, productId });
@@ -713,7 +727,8 @@ app.put('/api/admin/products/:id', adminMiddleware, async (c) => {
     
     await c.env.DB.prepare(`
       UPDATE products 
-      SET name = ?, short_description = ?, description = ?, base_price = ?, image_url = ?, availability = ?, is_active = ?
+      SET name = ?, short_description = ?, description = ?, base_price = ?, image_url = ?, availability = ?, is_active = ?,
+          sizes = ?, flavor = ?, weight = ?, servings = ?, ingredients = ?, allergens = ?, tags = ?, preparation_time = ?, delivery_time = ?, is_customizable = ?, category_id = ?
       WHERE id = ?
     `).bind(
       formData.name,
@@ -723,6 +738,17 @@ app.put('/api/admin/products/:id', adminMiddleware, async (c) => {
       imageUrl,
       formData.availability || 'AVAILABLE',
       formData.is_active === 'true' ? 1 : 0,
+      formData.sizes || '',
+      formData.flavor || '',
+      formData.weight || '',
+      formData.servings || '',
+      formData.ingredients || '',
+      formData.allergens || '',
+      formData.tags || '',
+      formData.preparation_time || '',
+      formData.delivery_time || '',
+      formData.is_customizable === 'true' ? 1 : 0,
+      formData.category_id || 'cat_1',
       productId
     ).run();
 
