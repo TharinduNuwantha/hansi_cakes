@@ -53,5 +53,20 @@ export const authService = {
       body: JSON.stringify({ token, newPassword })
     });
     return res.json();
+  },
+
+  async updatePhone(token: string, phone: string) {
+    // Note: the backend uses /api/user/phone which is one level up from API_URL (which is /api/auth)
+    // So we use a relative path trick or full URL
+    const BASE_URL = 'http://127.0.0.1:8787/api';
+    const res = await fetch(`${BASE_URL}/user/phone`, {
+      method: 'PUT',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ phone })
+    });
+    return res.json();
   }
 };

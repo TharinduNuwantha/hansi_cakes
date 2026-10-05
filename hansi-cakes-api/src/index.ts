@@ -151,15 +151,21 @@ app.post('/api/auth/login', async (c) => {
 app.post('/api/auth/google', async (c) => {
   try {
     const { token } = await c.req.json();
-    const client = new OAuth2Client(c.env.GOOGLE_CLIENT_ID || 'fallback_client_id');
     
-    const ticket = await client.verifyIdToken({
-      idToken: token,
-      audience: c.env.GOOGLE_CLIENT_ID,
-    });
-    const payload = ticket.getPayload();
-    if (!payload || !payload.email) {
+    // Use Google's tokeninfo endpoint to verify token without google-auth-library
+    const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${token}`);
+    
+    if (!verifyRes.ok) {
       return c.json({ error: "Invalid Google token" }, 401);
+    }
+    
+    const payload: any = await verifyRes.json();
+    
+    if (payload.aud !== c.env.GOOGLE_CLIENT_ID) {
+      return c.json({ error: "Invalid Google token audience" }, 401);
+    }
+    if (!payload || !payload.email) {
+      return c.json({ error: "Invalid Google token data" }, 401);
     }
 
     const email = payload.email;
@@ -167,8 +173,10 @@ app.post('/api/auth/google', async (c) => {
     const lastName = payload.family_name || '';
 
     let user: any = await c.env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+    let isNewUser = false;
     
     if (!user) {
+      isNewUser = true;
       const userId = crypto.randomUUID();
       const randomPassword = crypto.randomUUID();
       const passwordHash = await bcrypt.hash(randomPassword, 10);
@@ -197,8 +205,10 @@ app.post('/api/auth/google', async (c) => {
         first_name: user.first_name,
         last_name: user.last_name,
         email: user.email,
+        phone: user.phone,
         role: user.role
-      }
+      },
+      needsPhone: !user.phone || user.phone === ''
     });
   } catch (error: any) {
     return c.json({ error: error.message }, 500);
@@ -485,6 +495,23 @@ const authMiddleware = async (c: any, next: any) => {
     return c.json({ error: 'Invalid token' }, 401);
   }
 };
+
+app.put('/api/user/phone', authMiddleware, async (c) => {
+  try {
+    const user = c.get('user');
+    const { phone } = await c.req.json();
+    
+    if (!phone) {
+      return c.json({ error: "Phone number is required" }, 400);
+    }
+    
+    await c.env.DB.prepare("UPDATE users SET phone = ? WHERE id = ?").bind(phone, user.id).run();
+    
+    return c.json({ success: true, message: "Phone number updated" });
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
 
 app.get('/api/user/orders', authMiddleware, async (c) => {
   try {

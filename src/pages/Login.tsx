@@ -11,6 +11,13 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  
+  // States for Google Login phone prompt
+  const [showPhonePrompt, setShowPhonePrompt] = useState(false);
+  const [pendingAuth, setPendingAuth] = useState<{user: any, token: string} | null>(null);
+  const [phone, setPhone] = useState('');
+  const [countryCode, setCountryCode] = useState('+94');
+
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -50,8 +57,13 @@ export default function Login() {
         if (res.error) {
           setError(res.error);
         } else {
-          login(res.user, res.token);
-          navigate(redirect);
+          if (res.needsPhone) {
+            setPendingAuth({ user: res.user, token: res.token });
+            setShowPhonePrompt(true);
+          } else {
+            login(res.user, res.token);
+            navigate(redirect);
+          }
         }
       }
     } catch (err: any) {
@@ -59,9 +71,91 @@ export default function Login() {
     }
   };
 
+  const handlePhoneSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingAuth) return;
+    setLoading(true);
+    setError('');
+    
+    try {
+      const fullPhone = `${countryCode}${phone}`;
+      const res = await authService.updatePhone(pendingAuth.token, fullPhone);
+      
+      if (res.error) {
+        setError(res.error);
+      } else {
+        const updatedUser = { ...pendingAuth.user, phone: fullPhone };
+        login(updatedUser, pendingAuth.token);
+        navigate(redirect);
+      }
+    } catch (err: any) {
+      setError('Failed to update phone number. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleGoogleLoginError = () => {
     setError('Google login failed. Please try again.');
   };
+
+  if (showPhonePrompt) {
+    return (
+      <div className="min-h-screen pt-24 pb-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center bg-rose-50/30">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8">
+          <div className="text-center mb-8">
+            <h2 className="text-3xl font-serif text-slate-900">One Last Step</h2>
+            <p className="text-slate-600 mt-2">Please enter your phone number to complete your account</p>
+          </div>
+
+          {error && (
+            <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg text-center">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handlePhoneSubmit} className="space-y-6">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">Phone Number</label>
+              <div className="flex">
+                <select
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  className="w-1/3 px-3 py-2 border border-slate-200 rounded-l-lg border-r-0 focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none bg-slate-50 text-slate-700"
+                >
+                  <option value="+94">+94 (LK)</option>
+                  <option value="+1">+1 (US/CA)</option>
+                  <option value="+44">+44 (UK)</option>
+                  <option value="+61">+61 (AU)</option>
+                  <option value="+91">+91 (IN)</option>
+                </select>
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                  className="w-2/3 px-4 py-2 border border-slate-200 rounded-r-lg focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none transition-colors"
+                  placeholder="771234567"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-rose-600 hover:bg-rose-700 text-white font-medium py-3 rounded-lg transition-colors flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed"
+            >
+              {loading ? (
+                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                'Complete Registration'
+              )}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen pt-24 pb-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center bg-rose-50/30">

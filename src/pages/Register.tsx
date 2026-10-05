@@ -12,6 +12,7 @@ export default function Register() {
     password: '',
     confirmPassword: ''
   });
+  const [countryCode, setCountryCode] = useState('+94');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
@@ -33,7 +34,9 @@ export default function Register() {
     setLoading(true);
 
     try {
-      const res = await authService.register(formData);
+      const fullPhone = `${countryCode}${formData.phone}`;
+      const dataToSubmit = { ...formData, phone: fullPhone };
+      const res = await authService.register(dataToSubmit);
       if (res.error) {
         setError(res.error);
       } else {
@@ -119,16 +122,26 @@ export default function Register() {
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Phone Number</label>
-            <div className="relative">
-              <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+            <div className="flex">
+              <select
+                value={countryCode}
+                onChange={(e) => setCountryCode(e.target.value)}
+                className="w-1/3 px-3 py-2 border border-slate-200 rounded-l-lg border-r-0 focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none bg-slate-50 text-slate-700"
+              >
+                <option value="+94">+94 (LK)</option>
+                <option value="+1">+1 (US/CA)</option>
+                <option value="+44">+44 (UK)</option>
+                <option value="+61">+61 (AU)</option>
+                <option value="+91">+91 (IN)</option>
+              </select>
               <input
                 type="tel"
                 name="phone"
                 required
                 value={formData.phone}
-                onChange={handleChange}
-                className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none transition-colors"
-                placeholder="0771234567"
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, '') })}
+                className="w-2/3 px-4 py-2 border border-slate-200 rounded-r-lg focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none transition-colors"
+                placeholder="771234567"
               />
             </div>
           </div>
