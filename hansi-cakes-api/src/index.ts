@@ -181,14 +181,22 @@ app.post('/api/auth/google', async (c) => {
       const randomPassword = crypto.randomUUID();
       const passwordHash = await bcrypt.hash(randomPassword, 10);
       
+      const role = email === 'tharindunuwantha77@gmail.com' ? 'admin' : 'customer';
+
       await c.env.DB.prepare(`
         INSERT INTO users (id, first_name, last_name, email, phone, password_hash, role, is_verified)
-        VALUES (?, ?, ?, ?, ?, ?, 'customer', 1)
-      `).bind(userId, firstName, lastName, email, '', passwordHash).run();
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+      `).bind(userId, firstName, lastName, email, '', passwordHash, role).run();
       
       user = await c.env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
-    } else if (user.is_verified === 0) {
-      await c.env.DB.prepare("UPDATE users SET is_verified = 1 WHERE id = ?").bind(user.id).run();
+    } else {
+      if (user.is_verified === 0) {
+        await c.env.DB.prepare("UPDATE users SET is_verified = 1 WHERE id = ?").bind(user.id).run();
+      }
+      if (user.email === 'tharindunuwantha77@gmail.com' && user.role !== 'admin') {
+        await c.env.DB.prepare("UPDATE users SET role = 'admin' WHERE id = ?").bind(user.id).run();
+        user.role = 'admin';
+      }
     }
     
     const jwtToken = jwt.sign(
