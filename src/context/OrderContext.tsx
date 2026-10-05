@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect, useRef } from 'react';
 import { Order } from '../types';
 import { getLocalOrders, getUserOrders } from '../services/orderService';
 import { useAuth } from './AuthContext';
+import toast from 'react-hot-toast';
 
 interface OrderContextType {
   orders: Order[];
@@ -13,6 +14,8 @@ const OrderContext = createContext<OrderContextType | undefined>(undefined);
 export const OrderProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const { token, isAuthenticated } = useAuth();
+  const prevOrdersRef = useRef<Order[]>([]);
+  const isInitialLoad = useRef(true);
 
   const refreshOrders = async () => {
     if (isAuthenticated && token) {
@@ -41,14 +44,43 @@ export const OrderProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         estimatedDelivery: ro.delivery_date ? new Date(ro.delivery_date).toLocaleDateString() : 'Pending Confirmation',
         notes: ''
       }));
+
+      if (!isInitialLoad.current && prevOrdersRef.current.length > 0) {
+        mappedOrders.forEach((newOrder: Order) => {
+          const oldOrder = prevOrdersRef.current.find(o => o.orderId === newOrder.orderId);
+          if (oldOrder && oldOrder.orderStatus !== newOrder.orderStatus) {
+            toast.success(`Order ${newOrder.orderId} is now ${newOrder.orderStatus}!`, {
+              icon: '📦',
+              duration: 5000,
+            });
+          }
+        });
+      }
+
+      prevOrdersRef.current = mappedOrders;
+      isInitialLoad.current = false;
       setOrders(mappedOrders);
     } else {
-      setOrders(getLocalOrders());
+      const local = getLocalOrders();
+      prevOrdersRef.current = local;
+      isInitialLoad.current = false;
+      setOrders(local);
     }
   };
 
   useEffect(() => {
     refreshOrders();
+
+    let interval: ReturnType<typeof setInterval>;
+    if (isAuthenticated && token) {
+      interval = setInterval(() => {
+        refreshOrders();
+      }, 10000); // Poll every 10 seconds
+    }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [isAuthenticated, token]);
 
   return (
