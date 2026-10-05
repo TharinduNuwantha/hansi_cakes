@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
+import ScrollToTop from './components/ScrollToTop';
 import Home from './pages/Home';
 import Cakes from './pages/Cakes';
 import CakeDetails from './pages/CakeDetails';
@@ -38,6 +39,7 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'placeholder-c
 function App() {
   return (
     <Router>
+      <ScrollToTop />
       <APIProvider apiKey={GOOGLE_MAPS_API_KEY} libraries={['places']}>
         <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
           <AuthProvider>

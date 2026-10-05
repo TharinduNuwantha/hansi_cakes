@@ -18,6 +18,7 @@ const CakeDetails = () => {
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState('');
   const [message, setMessage] = useState('');
+  const [isAdding, setIsAdding] = useState(false);
 
   const { addToCart } = useCart();
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -65,6 +66,8 @@ const CakeDetails = () => {
   const isAvailable = product.availability === 'AVAILABLE' || product.availability === 'READY' || product.availability === 'PRE_ORDER' || product.availability === 'LIMITED';
 
   const handleAddToCart = () => {
+    if (isAdding) return;
+    setIsAdding(true);
     addToCart(product, quantity, selectedSize, message);
     toast.success(
       <div className="flex flex-col">
@@ -73,6 +76,7 @@ const CakeDetails = () => {
       </div>,
       { duration: 3000 }
     );
+    navigate('/cart');
   };
 
   return (
@@ -233,10 +237,11 @@ const CakeDetails = () => {
                     </div>
                     <button 
                       onClick={handleAddToCart}
-                      className="flex-grow bg-brand-strawberry text-white rounded-full py-4 font-semibold hover:bg-brand-berry transition-all shadow-boutique flex items-center justify-center gap-2 group"
+                      disabled={isAdding}
+                      className="flex-grow bg-brand-strawberry text-white rounded-full py-4 font-semibold hover:bg-brand-berry transition-all shadow-boutique flex items-center justify-center gap-2 group disabled:opacity-70 disabled:cursor-not-allowed"
                     >
                       <ShoppingBag size={20} className="group-hover:scale-110 transition-transform" />
-                      Add to Cart — {formatCurrency(product.price * quantity)}
+                      {isAdding ? 'Adding...' : `Add to Cart — ${formatCurrency(product.price * quantity)}`}
                     </button>
                   </div>
                 ) : (

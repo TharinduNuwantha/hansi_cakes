@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Order } from '../types';
 import { getOrderById } from '../services/orderService';
 import { formatCurrency } from '../utils/formatters';
@@ -7,6 +7,7 @@ import { CheckCircle, Package, ArrowRight } from 'lucide-react';
 
 const OrderSuccess = () => {
   const { orderId } = useParams<{ orderId: string }>();
+  const navigate = useNavigate();
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -40,6 +41,15 @@ const OrderSuccess = () => {
     );
   }
 
+  useEffect(() => {
+    if (order) {
+      const timer = setTimeout(() => {
+        navigate('/orders');
+      }, 2500);
+      return () => clearTimeout(timer);
+    }
+  }, [order, navigate]);
+
   return (
     <div className="bg-brand-softwhite min-h-screen py-12">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -52,10 +62,10 @@ const OrderSuccess = () => {
           </div>
           
           <h1 className="font-heading font-bold text-3xl md:text-4xl text-brand-brown mb-3">
-            Your sweet order is confirmed!
+            Order Placed Successfully! 🎉
           </h1>
           <p className="text-brand-charcoal/70 mb-8 max-w-md mx-auto">
-            Thank you for choosing Hansi Cakes. We've received your order and our bakers are getting ready to prepare your sweet treat.
+            Thank you for choosing Hansi Cakes. We've received your order and our bakers are getting ready to prepare your sweet treat. You will be redirected to your orders shortly.
           </p>
           
           <div className="bg-brand-softwhite rounded-2xl p-6 mb-8 inline-block text-left w-full max-w-sm border border-brand-rose/20">
@@ -68,10 +78,7 @@ const OrderSuccess = () => {
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link to={`/orders`} className="bg-brand-strawberry text-white px-8 py-3.5 rounded-full font-semibold hover:bg-brand-brown transition-all shadow-lg shadow-brand-strawberry/20 flex items-center justify-center">
-              <Package size={18} className="mr-2" /> Track My Order
-            </Link>
-            <Link to="/cakes" className="bg-white text-brand-brown border border-brand-rose/40 px-8 py-3.5 rounded-full font-semibold hover:bg-brand-rose/20 transition-colors flex items-center justify-center">
-              Continue Shopping <ArrowRight size={18} className="ml-2" />
+              <Package size={18} className="mr-2" /> View My Order
             </Link>
           </div>
         </div>

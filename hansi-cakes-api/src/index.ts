@@ -566,7 +566,7 @@ const adminMiddleware = async (c: any, next: any) => {
 // Dashboard Stats
 app.get('/api/admin/dashboard', adminMiddleware, async (c) => {
   try {
-    const revenueResult: any = await c.env.DB.prepare("SELECT SUM(total_amount) as total FROM orders WHERE payment_status = 'paid'").first();
+    const revenueResult: any = await c.env.DB.prepare("SELECT SUM(total_amount) as total FROM orders WHERE payment_status = 'completed'").first();
     const ordersCount: any = await c.env.DB.prepare("SELECT COUNT(*) as count FROM orders").first();
     const usersCount: any = await c.env.DB.prepare("SELECT COUNT(*) as count FROM users WHERE role = 'customer'").first();
     
@@ -600,6 +600,31 @@ app.get('/api/admin/orders', adminMiddleware, async (c) => {
       ORDER BY o.created_at DESC
     `).all();
     return c.json(results);
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
+app.get('/api/admin/orders/:id', adminMiddleware, async (c) => {
+  try {
+    const orderId = c.req.param('id');
+    const order: any = await c.env.DB.prepare(`
+      SELECT o.*, u.first_name, u.last_name, u.email, u.phone 
+      FROM orders o 
+      LEFT JOIN users u ON o.user_id = u.id 
+      WHERE o.id = ? OR o.order_number = ?
+    `).bind(orderId, orderId).first();
+    
+    if (!order) return c.json({ error: 'Order not found' }, 404);
+    
+    const { results: items } = await c.env.DB.prepare(`
+      SELECT oi.*, p.name as product_name, p.image_url 
+      FROM order_items oi
+      LEFT JOIN products p ON oi.product_id = p.id
+      WHERE oi.order_id = ?
+    `).bind(order.id).all();
+    
+    return c.json({ ...order, items });
   } catch (e: any) {
     return c.json({ error: e.message }, 500);
   }

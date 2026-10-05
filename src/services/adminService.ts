@@ -25,6 +25,14 @@ export const adminService = {
     return res.json();
   },
 
+  getOrder: async (id: string) => {
+    const res = await fetch(`${API_URL}/admin/orders/${id}`, {
+      headers: getHeaders()
+    });
+    if (!res.ok) throw new Error('Failed to fetch order');
+    return res.json();
+  },
+
   updateOrderStatus: async (id: string, status?: string, paymentStatus?: string) => {
     const res = await fetch(`${API_URL}/admin/orders/${id}/status`, {
       method: 'PUT',
