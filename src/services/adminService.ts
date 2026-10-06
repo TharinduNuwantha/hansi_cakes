@@ -51,6 +51,14 @@ export const adminService = {
     return res.json();
   },
 
+  getProduct: async (id: string) => {
+    const res = await fetch(`${API_URL}/admin/products/${id}`, {
+      headers: getHeaders()
+    });
+    if (!res.ok) throw new Error('Failed to fetch product');
+    return res.json();
+  },
+
   createProduct: async (formData: FormData) => {
     const token = localStorage.getItem('hansi_token');
     const res = await fetch(`${API_URL}/admin/products`, {

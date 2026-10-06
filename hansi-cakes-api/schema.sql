@@ -50,7 +50,54 @@ CREATE TABLE IF NOT EXISTS products (
     tags TEXT,
     is_customizable INTEGER DEFAULT 1,
     is_active INTEGER DEFAULT 1,
+    status TEXT DEFAULT 'active',
+    lead_time_hours INTEGER DEFAULT 4,
+    storage_instructions TEXT,
+    serving_instructions TEXT,
+    dietary_tags TEXT,
+    badges TEXT,
+    is_featured INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 3A. PRODUCT VARIANTS
+CREATE TABLE IF NOT EXISTS product_variants (
+    id TEXT PRIMARY KEY,
+    product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    price REAL NOT NULL,
+    weight TEXT,
+    servings TEXT,
+    prep_time_hours INTEGER DEFAULT 4,
+    availability TEXT DEFAULT 'AVAILABLE',
+    sku TEXT,
+    image_url TEXT,
+    is_default INTEGER DEFAULT 0,
+    sort_order INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 3B. PRODUCT OPTION GROUPS
+CREATE TABLE IF NOT EXISTS product_option_groups (
+    id TEXT PRIMARY KEY,
+    product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    input_type TEXT NOT NULL,
+    is_required INTEGER DEFAULT 0,
+    max_char INTEGER,
+    max_selections INTEGER DEFAULT 1,
+    allowed_variant_ids TEXT,
+    sort_order INTEGER DEFAULT 0
+);
+
+-- 3C. PRODUCT OPTION VALUES
+CREATE TABLE IF NOT EXISTS product_option_values (
+    id TEXT PRIMARY KEY,
+    group_id TEXT NOT NULL REFERENCES product_option_groups(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    price_modifier INTEGER DEFAULT 0,
+    is_available INTEGER DEFAULT 1,
+    sort_order INTEGER DEFAULT 0
 );
 
 -- 4. ORDERS
@@ -75,8 +122,31 @@ CREATE TABLE IF NOT EXISTS order_items (
     order_id TEXT REFERENCES orders(id) ON DELETE CASCADE,
     product_id TEXT REFERENCES products(id) ON DELETE RESTRICT,
     quantity INTEGER NOT NULL CHECK (quantity > 0),
-    unit_price REAL NOT NULL
+    unit_price REAL NOT NULL,
+    product_name TEXT,
+    variant_label TEXT,
+    variant_price REAL,
+    selected_options TEXT,
+    cake_message TEXT,
+    line_total REAL
 );
+
+-- 5A. STORE SETTINGS
+CREATE TABLE IF NOT EXISTS store_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 5B. DELIVERY ZONES
+CREATE TABLE IF NOT EXISTS delivery_zones (
+    id TEXT PRIMARY KEY,
+    from_km REAL NOT NULL,
+    to_km REAL NOT NULL,
+    fee INTEGER NOT NULL,
+    sort_order INTEGER DEFAULT 0
+);
+
 
 -- 6. CUSTOM CAKE REQUESTS
 CREATE TABLE IF NOT EXISTS custom_cake_requests (

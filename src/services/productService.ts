@@ -186,7 +186,7 @@ export const MOCK_PRODUCTS: Product[] = [
   },
 ];
 
-const API_URL = 'https://hansi-cakes-api.tharindunuwanthasliit.workers.dev/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8787/api';
 
 export const CATEGORY_NAMES: Record<string, string> = {
   'cat_1': 'Birthday Cakes',
@@ -210,20 +210,23 @@ export const getProducts = async (): Promise<Product[]> => {
           shortDescription: d.short_description || d.description,
           description: d.description,
           price: d.base_price,
+          categoryId: d.category_id,
           category: CATEGORY_NAMES[d.category_id] || d.category_id || 'Signature Cakes',
           images: [d.image_url || '/images/strawberry_dream_cake_1790580134016.jpg'],
           rating: d.rating ?? 5.0,
           reviewCount: d.review_count ?? 18,
           availability: d.availability || 'AVAILABLE',
+          status: d.status || 'active',
           preparationTime: d.preparation_time || '2-3 hours',
           deliveryTime: d.delivery_time || '1 hour',
+          leadTimeHours: d.lead_time_hours || 4,
           flavor: d.flavor || 'Vanilla Bean',
-          sizes: d.sizes ? JSON.parse(d.sizes) : ['6 inch (0.5 kg)', '8 inch (1 kg)'],
+          sizes: d.sizes ? (typeof d.sizes === 'string' && d.sizes.startsWith('[') ? JSON.parse(d.sizes) : (typeof d.sizes === 'string' ? d.sizes.split(',') : d.sizes)) : ['6 inch (0.5 kg)', '8 inch (1 kg)'],
           weight: d.weight || '1kg',
           servings: d.servings || '8 servings',
-          ingredients: d.ingredients ? JSON.parse(d.ingredients) : ['Flour', 'Butter', 'Eggs', 'Sugar', 'Pure Vanilla'],
-          allergens: d.allergens ? JSON.parse(d.allergens) : ['Dairy', 'Eggs', 'Gluten'],
-          tags: d.tags ? JSON.parse(d.tags) : ['fresh', 'handcrafted'],
+          ingredients: d.ingredients ? (typeof d.ingredients === 'string' && d.ingredients.startsWith('[') ? JSON.parse(d.ingredients) : (typeof d.ingredients === 'string' ? d.ingredients.split(',') : d.ingredients)) : ['Flour', 'Butter', 'Eggs', 'Sugar', 'Pure Vanilla'],
+          allergens: d.allergens ? (typeof d.allergens === 'string' && d.allergens.startsWith('[') ? JSON.parse(d.allergens) : (typeof d.allergens === 'string' ? d.allergens.split(',') : d.allergens)) : ['Dairy', 'Eggs', 'Gluten'],
+          tags: d.tags ? (typeof d.tags === 'string' && d.tags.startsWith('[') ? JSON.parse(d.tags) : (typeof d.tags === 'string' ? d.tags.split(',') : d.tags)) : ['fresh', 'handcrafted'],
           isCustomizable: d.is_customizable === 1,
         }));
       }
@@ -236,6 +239,19 @@ export const getProducts = async (): Promise<Product[]> => {
 };
 
 export const getProductBySlug = async (slug: string): Promise<Product | undefined> => {
+  try {
+    const response = await fetch(`${API_URL}/products/${slug}`);
+    if (response.ok) {
+      const d = await response.json();
+      return {
+        ...d,
+        category: CATEGORY_NAMES[d.categoryId] || d.categoryId || 'Signature Cakes'
+      };
+    }
+  } catch (error) {
+    console.error(`Failed to fetch product ${slug} from API, falling back to mock:`, error);
+  }
+  
   const products = await getProducts();
   return products.find((p) => p.slug === slug);
 };

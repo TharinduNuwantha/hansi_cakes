@@ -10392,8 +10392,90 @@ app.post("/api/auth/reset-password", async (c) => {
   }
 });
 app.get("/api/products", async (c) => {
-  const { results } = await c.env.DB.prepare("SELECT * FROM products WHERE is_active = 1").all();
+  const { results } = await c.env.DB.prepare("SELECT * FROM products WHERE is_active = 1 AND status = 'active'").all();
   return c.json(results);
+});
+app.get("/api/products/:slug", async (c) => {
+  try {
+    const slug = c.req.param("slug");
+    const product = await c.env.DB.prepare("SELECT * FROM products WHERE slug = ? AND is_active = 1").bind(slug).first();
+    if (!product) {
+      return c.json({ error: "Product not found" }, 404);
+    }
+    const { results: variants } = await c.env.DB.prepare(
+      "SELECT * FROM product_variants WHERE product_id = ? ORDER BY sort_order ASC"
+    ).bind(product.id).all();
+    const { results: optionGroups } = await c.env.DB.prepare(
+      "SELECT * FROM product_option_groups WHERE product_id = ? ORDER BY sort_order ASC"
+    ).bind(product.id).all();
+    const { results: optionValues } = await c.env.DB.prepare(`
+      SELECT pov.* FROM product_option_values pov
+      JOIN product_option_groups pog ON pov.group_id = pog.id
+      WHERE pog.product_id = ? ORDER BY pov.sort_order ASC
+    `).bind(product.id).all();
+    const formattedGroups = optionGroups.map((g) => ({
+      id: g.id,
+      name: g.name,
+      inputType: g.input_type,
+      isRequired: Boolean(g.is_required),
+      maxChar: g.max_char,
+      maxSelections: g.max_selections,
+      allowedVariantIds: g.allowed_variant_ids ? JSON.parse(g.allowed_variant_ids) : null,
+      options: optionValues.filter((v) => v.group_id === g.id).map((v) => ({
+        id: v.id,
+        label: v.label,
+        priceModifier: v.price_modifier,
+        isAvailable: Boolean(v.is_available)
+      }))
+    }));
+    const formattedProduct = {
+      id: product.id,
+      name: product.name,
+      slug: product.slug,
+      shortDescription: product.short_description || product.description,
+      description: product.description,
+      price: product.base_price,
+      categoryId: product.category_id,
+      category: product.category_id,
+      // We'll map this on frontend
+      images: [product.image_url || ""],
+      rating: product.rating ?? 5,
+      reviewCount: product.review_count ?? 0,
+      availability: product.availability || "AVAILABLE",
+      status: product.status || "active",
+      preparationTime: product.preparation_time || "",
+      deliveryTime: product.delivery_time || "",
+      leadTimeHours: product.lead_time_hours || 4,
+      flavor: product.flavor || "",
+      sizes: product.sizes ? typeof product.sizes === "string" && product.sizes.startsWith("[") ? JSON.parse(product.sizes) : product.sizes.split(",") : [],
+      weight: product.weight || "",
+      servings: product.servings || "",
+      ingredients: product.ingredients ? typeof product.ingredients === "string" && product.ingredients.startsWith("[") ? JSON.parse(product.ingredients) : product.ingredients.split(",") : [],
+      allergens: product.allergens ? typeof product.allergens === "string" && product.allergens.startsWith("[") ? JSON.parse(product.allergens) : product.allergens.split(",") : [],
+      tags: product.tags ? typeof product.tags === "string" && product.tags.startsWith("[") ? JSON.parse(product.tags) : product.tags.split(",") : [],
+      dietaryTags: product.dietary_tags ? JSON.parse(product.dietary_tags) : [],
+      badges: product.badges ? JSON.parse(product.badges) : [],
+      storageInstructions: product.storage_instructions || "",
+      servingInstructions: product.serving_instructions || "",
+      isCustomizable: Boolean(product.is_customizable),
+      variants: variants.map((v) => ({
+        id: v.id,
+        label: v.label,
+        price: v.price,
+        weight: v.weight || "",
+        servings: v.servings || "",
+        prepTimeHours: v.prep_time_hours,
+        availability: v.availability,
+        sku: v.sku || "",
+        imageUrl: v.image_url || "",
+        isDefault: Boolean(v.is_default)
+      })),
+      optionGroups: formattedGroups
+    };
+    return c.json(formattedProduct);
+  } catch (e) {
+    return c.json({ error: e.message }, 500);
+  }
 });
 app.post("/api/orders", async (c) => {
   try {
@@ -10654,6 +10736,48 @@ app.get("/api/admin/products", adminMiddleware, async (c) => {
     return c.json({ error: e.message }, 500);
   }
 });
+app.get("/api/admin/products/:id", adminMiddleware, async (c) => {
+  try {
+    const productId = c.req.param("id");
+    const product = await c.env.DB.prepare("SELECT * FROM products WHERE id = ?").bind(productId).first();
+    if (!product) {
+      return c.json({ error: "Product not found" }, 404);
+    }
+    const { results: variants } = await c.env.DB.prepare(
+      "SELECT * FROM product_variants WHERE product_id = ? ORDER BY sort_order ASC"
+    ).bind(product.id).all();
+    const { results: optionGroups } = await c.env.DB.prepare(
+      "SELECT * FROM product_option_groups WHERE product_id = ? ORDER BY sort_order ASC"
+    ).bind(product.id).all();
+    const { results: optionValues } = await c.env.DB.prepare(`
+      SELECT pov.* FROM product_option_values pov
+      JOIN product_option_groups pog ON pov.group_id = pog.id
+      WHERE pog.product_id = ? ORDER BY pov.sort_order ASC
+    `).bind(product.id).all();
+    const formattedGroups = optionGroups.map((g) => ({
+      id: g.id,
+      name: g.name,
+      inputType: g.input_type,
+      isRequired: Boolean(g.is_required),
+      maxChar: g.max_char,
+      maxSelections: g.max_selections,
+      allowedVariantIds: g.allowed_variant_ids ? JSON.parse(g.allowed_variant_ids) : null,
+      options: optionValues.filter((v) => v.group_id === g.id).map((v) => ({
+        id: v.id,
+        label: v.label,
+        priceModifier: v.price_modifier,
+        isAvailable: Boolean(v.is_available)
+      }))
+    }));
+    return c.json({
+      ...product,
+      variants,
+      optionGroups: formattedGroups
+    });
+  } catch (e) {
+    return c.json({ error: e.message }, 500);
+  }
+});
 app.post("/api/admin/products", adminMiddleware, async (c) => {
   try {
     const formData = await c.req.parseBody();
@@ -10666,9 +10790,10 @@ app.post("/api/admin/products", adminMiddleware, async (c) => {
     await c.env.DB.prepare(`
       INSERT INTO products (
         id, name, slug, short_description, description, base_price, image_url, availability, is_active,
-        sizes, flavor, weight, servings, ingredients, allergens, tags, preparation_time, delivery_time, is_customizable, category_id
+        sizes, flavor, weight, servings, ingredients, allergens, tags, preparation_time, delivery_time, is_customizable, category_id,
+        status, lead_time_hours, storage_instructions, serving_instructions, dietary_tags, badges
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       productId,
       formData.name,
@@ -10689,8 +10814,77 @@ app.post("/api/admin/products", adminMiddleware, async (c) => {
       formData.preparation_time || "",
       formData.delivery_time || "",
       formData.is_customizable === "true" ? 1 : 0,
-      formData.category_id || "cat_1"
+      formData.category_id || "cat_1",
+      formData.status || "active",
+      Number(formData.lead_time_hours || 4),
+      formData.storage_instructions || "",
+      formData.serving_instructions || "",
+      formData.dietary_tags || "",
+      formData.badges || ""
     ).run();
+    if (formData.variants) {
+      const variants = JSON.parse(formData.variants);
+      for (let i = 0; i < variants.length; i++) {
+        const v = variants[i];
+        const vId = v.id || crypto.randomUUID();
+        await c.env.DB.prepare(`
+          INSERT INTO product_variants (id, product_id, label, price, weight, servings, prep_time_hours, availability, sku, image_url, is_default, sort_order)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          vId,
+          productId,
+          v.label,
+          Number(v.price),
+          v.weight || "",
+          v.servings || "",
+          Number(v.prep_time_hours || 4),
+          v.availability || "AVAILABLE",
+          v.sku || "",
+          v.image_url || "",
+          v.is_default ? 1 : 0,
+          i
+        ).run();
+      }
+    }
+    if (formData.optionGroups) {
+      const optionGroups = JSON.parse(formData.optionGroups);
+      for (let i = 0; i < optionGroups.length; i++) {
+        const g = optionGroups[i];
+        const gId = g.id || crypto.randomUUID();
+        const allowedVariantIdsStr = g.allowedVariantIds && g.allowedVariantIds.length ? JSON.stringify(g.allowedVariantIds) : null;
+        await c.env.DB.prepare(`
+          INSERT INTO product_option_groups (id, product_id, name, input_type, is_required, max_char, max_selections, allowed_variant_ids, sort_order)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          gId,
+          productId,
+          g.name,
+          g.inputType,
+          g.isRequired ? 1 : 0,
+          g.maxChar || null,
+          g.maxSelections || 1,
+          allowedVariantIdsStr,
+          i
+        ).run();
+        if (g.options && g.options.length > 0) {
+          for (let j = 0; j < g.options.length; j++) {
+            const o = g.options[j];
+            const oId = o.id || crypto.randomUUID();
+            await c.env.DB.prepare(`
+              INSERT INTO product_option_values (id, group_id, label, price_modifier, is_available, sort_order)
+              VALUES (?, ?, ?, ?, ?, ?)
+            `).bind(
+              oId,
+              gId,
+              o.label,
+              Number(o.priceModifier || 0),
+              o.isAvailable === false ? 0 : 1,
+              j
+            ).run();
+          }
+        }
+      }
+    }
     return c.json({ success: true, productId });
   } catch (e) {
     return c.json({ error: e.message }, 500);
@@ -10707,7 +10901,8 @@ app.put("/api/admin/products/:id", adminMiddleware, async (c) => {
     await c.env.DB.prepare(`
       UPDATE products 
       SET name = ?, short_description = ?, description = ?, base_price = ?, image_url = ?, availability = ?, is_active = ?,
-          sizes = ?, flavor = ?, weight = ?, servings = ?, ingredients = ?, allergens = ?, tags = ?, preparation_time = ?, delivery_time = ?, is_customizable = ?, category_id = ?
+          sizes = ?, flavor = ?, weight = ?, servings = ?, ingredients = ?, allergens = ?, tags = ?, preparation_time = ?, delivery_time = ?, is_customizable = ?, category_id = ?,
+          status = ?, lead_time_hours = ?, storage_instructions = ?, serving_instructions = ?, dietary_tags = ?, badges = ?
       WHERE id = ?
     `).bind(
       formData.name,
@@ -10728,8 +10923,107 @@ app.put("/api/admin/products/:id", adminMiddleware, async (c) => {
       formData.delivery_time || "",
       formData.is_customizable === "true" ? 1 : 0,
       formData.category_id || "cat_1",
+      formData.status || "active",
+      Number(formData.lead_time_hours || 4),
+      formData.storage_instructions || "",
+      formData.serving_instructions || "",
+      formData.dietary_tags || "",
+      formData.badges || "",
       productId
     ).run();
+    if (formData.variants) {
+      const variants = JSON.parse(formData.variants);
+      const currentVariantIds = variants.map((v) => v.id).filter(Boolean);
+      if (currentVariantIds.length > 0) {
+        const placeholders = currentVariantIds.map(() => "?").join(",");
+        await c.env.DB.prepare(`DELETE FROM product_variants WHERE product_id = ? AND id NOT IN (${placeholders})`).bind(productId, ...currentVariantIds).run();
+      } else {
+        await c.env.DB.prepare(`DELETE FROM product_variants WHERE product_id = ?`).bind(productId).run();
+      }
+      for (let i = 0; i < variants.length; i++) {
+        const v = variants[i];
+        const vId = v.id || crypto.randomUUID();
+        await c.env.DB.prepare(`
+          INSERT INTO product_variants (id, product_id, label, price, weight, servings, prep_time_hours, availability, sku, image_url, is_default, sort_order)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            label=excluded.label, price=excluded.price, weight=excluded.weight, servings=excluded.servings,
+            prep_time_hours=excluded.prep_time_hours, availability=excluded.availability, sku=excluded.sku, image_url=excluded.image_url,
+            is_default=excluded.is_default, sort_order=excluded.sort_order
+        `).bind(
+          vId,
+          productId,
+          v.label,
+          Number(v.price),
+          v.weight || "",
+          v.servings || "",
+          Number(v.prep_time_hours || 4),
+          v.availability || "AVAILABLE",
+          v.sku || "",
+          v.image_url || "",
+          v.is_default ? 1 : 0,
+          i
+        ).run();
+      }
+    }
+    if (formData.optionGroups) {
+      const optionGroups = JSON.parse(formData.optionGroups);
+      const currentGroupIds = optionGroups.map((g) => g.id).filter(Boolean);
+      if (currentGroupIds.length > 0) {
+        const placeholders = currentGroupIds.map(() => "?").join(",");
+        await c.env.DB.prepare(`DELETE FROM product_option_groups WHERE product_id = ? AND id NOT IN (${placeholders})`).bind(productId, ...currentGroupIds).run();
+      } else {
+        await c.env.DB.prepare(`DELETE FROM product_option_groups WHERE product_id = ?`).bind(productId).run();
+      }
+      for (let i = 0; i < optionGroups.length; i++) {
+        const g = optionGroups[i];
+        const gId = g.id || crypto.randomUUID();
+        const allowedVariantIdsStr = g.allowedVariantIds && g.allowedVariantIds.length ? JSON.stringify(g.allowedVariantIds) : null;
+        await c.env.DB.prepare(`
+          INSERT INTO product_option_groups (id, product_id, name, input_type, is_required, max_char, max_selections, allowed_variant_ids, sort_order)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            name=excluded.name, input_type=excluded.input_type, is_required=excluded.is_required, max_char=excluded.max_char,
+            max_selections=excluded.max_selections, allowed_variant_ids=excluded.allowed_variant_ids, sort_order=excluded.sort_order
+        `).bind(
+          gId,
+          productId,
+          g.name,
+          g.inputType,
+          g.isRequired ? 1 : 0,
+          g.maxChar || null,
+          g.maxSelections || 1,
+          allowedVariantIdsStr,
+          i
+        ).run();
+        if (g.options && g.options.length > 0) {
+          const currentOptIds = g.options.map((o) => o.id).filter(Boolean);
+          if (currentOptIds.length > 0) {
+            const placeholders = currentOptIds.map(() => "?").join(",");
+            await c.env.DB.prepare(`DELETE FROM product_option_values WHERE group_id = ? AND id NOT IN (${placeholders})`).bind(gId, ...currentOptIds).run();
+          } else {
+            await c.env.DB.prepare(`DELETE FROM product_option_values WHERE group_id = ?`).bind(gId).run();
+          }
+          for (let j = 0; j < g.options.length; j++) {
+            const o = g.options[j];
+            const oId = o.id || crypto.randomUUID();
+            await c.env.DB.prepare(`
+              INSERT INTO product_option_values (id, group_id, label, price_modifier, is_available, sort_order)
+              VALUES (?, ?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET
+                label=excluded.label, price_modifier=excluded.price_modifier, is_available=excluded.is_available, sort_order=excluded.sort_order
+            `).bind(
+              oId,
+              gId,
+              o.label,
+              Number(o.priceModifier || 0),
+              o.isAvailable === false ? 0 : 1,
+              j
+            ).run();
+          }
+        }
+      }
+    }
     return c.json({ success: true });
   } catch (e) {
     return c.json({ error: e.message }, 500);
