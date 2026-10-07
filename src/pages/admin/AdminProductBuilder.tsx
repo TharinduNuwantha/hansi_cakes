@@ -33,24 +33,139 @@ export default function AdminProductBuilder() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
 
+  const [categories, setCategories] = useState<any[]>([]);
+  const [allProducts, setAllProducts] = useState<any[]>([]);
+  const [categorySearch, setCategorySearch] = useState('');
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(null);
+
   useEffect(() => {
+    fetchInitialData();
     if (id) {
       loadProduct();
+    } else {
+      loadDraft();
     }
   }, [id]);
+
+  // Autosave Draft
+  useEffect(() => {
+    if (!id && (formData.name || formData.short_description || variants.length > 0 || optionGroups.length > 0)) {
+      const draft = {
+        formData,
+        variants,
+        optionGroups,
+        categorySearch,
+        timestamp: new Date().getTime()
+      };
+      localStorage.setItem('hansi_product_draft', JSON.stringify(draft));
+      setDraftSavedAt(new Date());
+    }
+  }, [formData, variants, optionGroups, categorySearch, id]);
+
+  const loadDraft = () => {
+    try {
+      const draftStr = localStorage.getItem('hansi_product_draft');
+      if (draftStr) {
+        const draft = JSON.parse(draftStr);
+        // Only load if less than 24 hours old
+        if (new Date().getTime() - draft.timestamp < 24 * 60 * 60 * 1000) {
+          setFormData(draft.formData);
+          setVariants(draft.variants);
+          setOptionGroups(draft.optionGroups);
+          setCategorySearch(draft.categorySearch);
+          setDraftSavedAt(new Date(draft.timestamp));
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load draft', e);
+    }
+  };
+
+  const clearDraft = () => {
+    localStorage.removeItem('hansi_product_draft');
+    setDraftSavedAt(null);
+  };
+
+  const fetchInitialData = async () => {
+    try {
+      const [cats, prods] = await Promise.all([
+        adminService.getCategories(),
+        adminService.getProducts()
+      ]);
+      setCategories(cats);
+      setAllProducts(prods);
+    } catch (error) {
+      console.error('Failed to load initial data', error);
+    }
+  };
 
   const loadProduct = async () => {
     try {
       const data = await adminService.getProduct(id!);
-      setFormData(data);
-      setImagePreview(data.image_url || '');
-      setVariants(data.variants || []);
-      setOptionGroups(data.optionGroups || []);
+      populateFromData(data);
     } catch (error) {
       toast.error('Failed to load product');
       navigate('/admin/products');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const populateFromData = (data: any) => {
+    setFormData(data);
+    setImagePreview(data.image_url || data.images?.[0] || '');
+    setVariants(data.variants || []);
+    setOptionGroups(data.optionGroups || []);
+    const cat = categories.find(c => c.id === data.category_id);
+    if (cat) setCategorySearch(cat.name);
+  };
+
+  const handleUseExistingProduct = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const existingId = e.target.value;
+    if (!existingId) return;
+    if (!window.confirm('This will overwrite current unsaved fields. Continue?')) return;
+    
+    setLoading(true);
+    try {
+      const data = await adminService.getProduct(existingId);
+      // Strip IDs so it creates new records when saving
+      const cleanData = {
+        ...data,
+        id: undefined,
+        name: data.name + ' (Copy)'
+      };
+      
+      const cleanVariants = (data.variants || []).map((v: any) => ({ ...v, id: crypto.randomUUID() }));
+      const cleanGroups = (data.optionGroups || []).map((g: any) => ({
+        ...g,
+        id: crypto.randomUUID(),
+        options: (g.options || []).map((o: any) => ({ ...o, id: crypto.randomUUID() }))
+      }));
+
+      populateFromData({ ...cleanData, variants: cleanVariants, optionGroups: cleanGroups });
+      toast.success('Product data loaded!');
+    } catch (error) {
+      toast.error('Failed to load product details');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateCategory = async () => {
+    if (!categorySearch.trim()) return;
+    try {
+      setSaving(true);
+      const newCat = await adminService.createCategory(categorySearch.trim());
+      setCategories([...categories, newCat]);
+      setFormData({ ...formData, category_id: newCat.id });
+      setCategorySearch(newCat.name);
+      setIsCategoryDropdownOpen(false);
+      toast.success('Category created!');
+    } catch (error) {
+      toast.error('Failed to create category');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -161,8 +276,13 @@ export default function AdminProductBuilder() {
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 font-serif">
+            <h1 className="text-2xl font-bold text-slate-900 font-serif flex items-center gap-3">
               {id ? 'Edit Product' : 'Build Product'}
+              {!id && draftSavedAt && (
+                <span className="text-xs font-normal text-slate-400 bg-slate-100 px-2 py-1 rounded-md flex items-center">
+                  Draft saved {draftSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
             </h1>
             <p className="text-slate-500 text-sm mt-1">
               Configure product details, pricing variants, and options
@@ -170,14 +290,28 @@ export default function AdminProductBuilder() {
           </div>
         </div>
         
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="flex items-center px-6 py-2.5 bg-brand-strawberry text-white rounded-xl hover:bg-brand-rose transition-colors font-medium shadow-sm"
-        >
-          {saving ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <Save className="w-5 h-5 mr-2" />}
-          Save Changes
-        </button>
+        <div className="flex items-center gap-4">
+          {!id && (
+            <select 
+              onChange={handleUseExistingProduct}
+              className="px-4 py-2.5 bg-brand-softwhite border border-brand-petal rounded-xl text-sm font-medium text-brand-charcoal outline-none cursor-pointer"
+            >
+              <option value="">Use Existing Product...</option>
+              {allProducts.map(p => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          )}
+
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="flex items-center px-6 py-2.5 bg-brand-strawberry text-white rounded-xl hover:bg-brand-rose transition-colors font-medium shadow-sm"
+          >
+            {saving ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <Save className="w-5 h-5 mr-2" />}
+            Save Changes
+          </button>
+        </div>
       </div>
 
       <div className="flex gap-8">
@@ -246,18 +380,51 @@ export default function AdminProductBuilder() {
                   )}
                 </div>
 
-                <div>
+                <div className="relative">
                   <label className="block text-sm font-medium text-slate-700 mb-1">Category</label>
-                  <select
-                    value={formData.category_id}
-                    onChange={e => setFormData({...formData, category_id: e.target.value})}
+                  <input
+                    type="text"
+                    value={categorySearch}
+                    onChange={e => {
+                      setCategorySearch(e.target.value);
+                      setIsCategoryDropdownOpen(true);
+                      // Clear actual category_id if they modify the search box to encourage selection
+                      if (formData.category_id) setFormData({ ...formData, category_id: '' });
+                    }}
+                    onFocus={() => setIsCategoryDropdownOpen(true)}
+                    placeholder="Search or type new category..."
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-blush outline-none"
-                  >
-                    <option value="cat_1">Birthday Cakes</option>
-                    <option value="cat_2">Chocolate Cakes</option>
-                    <option value="cat_3">Bento Cakes</option>
-                    <option value="cat_4">Wedding Cakes</option>
-                  </select>
+                  />
+                  {isCategoryDropdownOpen && (
+                    <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-auto">
+                      {categories.filter(c => c.name.toLowerCase().includes(categorySearch.toLowerCase())).map(cat => (
+                        <div
+                          key={cat.id}
+                          className="px-4 py-2 hover:bg-slate-50 cursor-pointer text-sm text-slate-700"
+                          onClick={() => {
+                            setFormData({ ...formData, category_id: cat.id });
+                            setCategorySearch(cat.name);
+                            setIsCategoryDropdownOpen(false);
+                          }}
+                        >
+                          {cat.name}
+                        </div>
+                      ))}
+                      {categorySearch.trim() && !categories.some(c => c.name.toLowerCase() === categorySearch.trim().toLowerCase()) && (
+                        <div 
+                          className="px-4 py-3 bg-brand-rose/10 text-brand-strawberry hover:bg-brand-rose/20 cursor-pointer text-sm font-medium border-t border-slate-100 flex items-center"
+                          onClick={handleCreateCategory}
+                        >
+                          <Plus className="w-4 h-4 mr-1.5" />
+                          Create "{categorySearch}"
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {/* Backdrop to close dropdown */}
+                  {isCategoryDropdownOpen && (
+                    <div className="fixed inset-0 z-0" onClick={() => setIsCategoryDropdownOpen(false)}></div>
+                  )}
                 </div>
 
                 <div className="col-span-2">

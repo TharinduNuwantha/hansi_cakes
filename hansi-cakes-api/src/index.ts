@@ -367,6 +367,35 @@ app.post('/api/auth/reset-password', async (c) => {
 // DOMAIN ROUTES
 // -----------------------------------------
 
+app.get('/api/categories', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare("SELECT * FROM categories WHERE is_active = 1 ORDER BY name ASC").all();
+    return c.json(results);
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
+app.post('/api/categories', async (c) => {
+  try {
+    const { name } = await c.req.json();
+    if (!name) return c.json({ error: 'Name is required' }, 400);
+    
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    const id = `cat_${crypto.randomUUID()}`;
+    
+    await c.env.DB.prepare(`
+      INSERT INTO categories (id, name, slug)
+      VALUES (?, ?, ?)
+    `).bind(id, name, slug).run();
+    
+    const newCategory = await c.env.DB.prepare("SELECT * FROM categories WHERE id = ?").bind(id).first();
+    return c.json(newCategory);
+  } catch (e: any) {
+    return c.json({ error: e.message }, 500);
+  }
+});
+
 app.get('/api/products', async (c) => {
   const { results } = await c.env.DB.prepare("SELECT * FROM products WHERE is_active = 1 AND status = 'active'").all();
   return c.json(results);

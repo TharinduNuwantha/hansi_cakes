@@ -100,5 +100,21 @@ export const adminService = {
     });
     if (!res.ok) throw new Error('Failed to fetch users');
     return res.json();
+  },
+
+  getCategories: async () => {
+    const res = await fetch(`${API_URL}/categories`);
+    if (!res.ok) throw new Error('Failed to fetch categories');
+    return res.json();
+  },
+
+  createCategory: async (name: string) => {
+    const res = await fetch(`${API_URL}/categories`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ name })
+    });
+    if (!res.ok) throw new Error('Failed to create category');
+    return res.json();
   }
 };
