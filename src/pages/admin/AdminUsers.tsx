@@ -54,23 +54,23 @@ export default function AdminUsers() {
   };
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-8">
+    <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-end mb-10 gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 font-serif tracking-wide">Customers</h1>
-          <p className="text-slate-500 mt-1">View and manage registered users.</p>
+          <h1 className="text-4xl font-bold text-brand-brown font-serif tracking-tight mb-2">Customers</h1>
+          <p className="text-brand-muted font-medium text-lg">View and manage registered users.</p>
         </div>
         <button 
           onClick={handleExportCSV}
-          className="flex items-center px-4 py-2.5 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition-colors font-medium shadow-sm"
+          className="flex items-center px-4 py-2.5 text-sm font-bold text-brand-charcoal bg-brand-softwhite border border-brand-petal rounded-xl hover:bg-brand-blush hover:text-brand-strawberry transition-all duration-300 shadow-sm"
         >
-          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+          <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
           Export CSV
         </button>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-brand-rose/20 overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="bg-white rounded-[2rem] shadow-boutique border border-brand-petal/50 overflow-hidden">
+        <div className="p-6 border-b border-brand-petal/50 flex items-center justify-between bg-white">
           <div className="relative w-72">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input 
@@ -89,22 +89,22 @@ export default function AdminUsers() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse min-w-[800px]">
               <thead>
-                <tr className="bg-slate-50/50 text-slate-500 text-sm">
-                  <th className="py-3 px-6 font-medium">Name</th>
-                  <th className="py-3 px-6 font-medium">Email</th>
-                  <th className="py-3 px-6 font-medium">Phone</th>
-                  <th className="py-3 px-6 font-medium">Role</th>
-                  <th className="py-3 px-6 font-medium">Status</th>
-                  <th className="py-3 px-6 font-medium">Joined</th>
+                <tr className="bg-brand-softwhite/50 text-brand-muted text-[11px] uppercase tracking-[0.15em] font-bold">
+                  <th className="py-5 px-8">Name</th>
+                  <th className="py-5 px-8">Email</th>
+                  <th className="py-5 px-8">Phone</th>
+                  <th className="py-5 px-8">Role</th>
+                  <th className="py-5 px-8">Status</th>
+                  <th className="py-5 px-8">Joined</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-brand-petal/50">
                 {filteredUsers.length > 0 ? (
                   filteredUsers.map((user) => (
-                    <tr key={user.id} className="border-b last:border-0 border-slate-50 hover:bg-slate-50/50 transition-colors">
-                      <td className="py-4 px-6 text-sm font-medium text-slate-900">
+                    <tr key={user.id} className="hover:bg-brand-blush/20 transition-colors duration-200">
+                      <td className="py-5 px-8 text-sm font-bold text-brand-charcoal">
                         {user.first_name} {user.last_name}
                       </td>
                       <td className="py-4 px-6 text-sm text-slate-600">

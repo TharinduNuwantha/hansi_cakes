@@ -120,23 +120,23 @@ export default function AdminOrders() {
   };
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-8">
+    <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-end mb-10 gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 font-serif tracking-wide">Orders</h1>
-          <p className="text-slate-500 mt-1">Manage and update customer orders.</p>
+          <h1 className="text-4xl font-bold text-brand-brown font-serif tracking-tight mb-2">Orders</h1>
+          <p className="text-brand-muted font-medium text-lg">Manage and update customer orders.</p>
         </div>
         <button 
           onClick={handleExportCSV}
-          className="flex items-center px-4 py-2.5 bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition-colors font-medium shadow-sm"
+          className="flex items-center px-4 py-2.5 text-sm font-bold text-brand-charcoal bg-brand-softwhite border border-brand-petal rounded-xl hover:bg-brand-blush hover:text-brand-strawberry transition-all duration-300 shadow-sm"
         >
-          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+          <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
           Export CSV
         </button>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-brand-rose/20 overflow-hidden mb-8">
-        <div className="p-4 border-b border-slate-100 flex flex-wrap gap-4 items-center justify-between bg-slate-50/30">
+      <div className="bg-white rounded-[2rem] shadow-boutique border border-brand-petal/50 overflow-hidden mb-10">
+        <div className="p-6 border-b border-brand-petal/50 flex flex-wrap gap-4 items-center justify-between bg-white">
           <div className="relative flex-grow max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input 
@@ -185,33 +185,33 @@ export default function AdminOrders() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse min-w-[800px]">
               <thead>
-                <tr className="bg-slate-50/50 text-slate-500 text-sm">
-                  <th className="py-3 px-6 font-medium">Order ID</th>
-                  <th className="py-3 px-6 font-medium">Customer</th>
-                  <th className="py-3 px-6 font-medium">Date</th>
-                  <th className="py-3 px-6 font-medium">Total</th>
-                  <th className="py-3 px-6 font-medium">Status</th>
-                  <th className="py-3 px-6 font-medium">Actions</th>
+                <tr className="bg-brand-softwhite/50 text-brand-muted text-[11px] uppercase tracking-[0.15em] font-bold">
+                  <th className="py-5 px-8">Order ID</th>
+                  <th className="py-5 px-8">Customer</th>
+                  <th className="py-5 px-8">Date</th>
+                  <th className="py-5 px-8">Total</th>
+                  <th className="py-5 px-8">Status</th>
+                  <th className="py-5 px-8">Actions</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-brand-petal/50">
                 {filteredOrders.length > 0 ? (
                   filteredOrders.map((order) => (
-                    <tr key={order.id} className="border-b last:border-0 border-slate-50 hover:bg-slate-50/50 transition-colors">
-                      <td className="py-4 px-6 text-sm font-medium text-slate-900">{order.order_number}</td>
-                      <td className="py-4 px-6 text-sm">
-                        <div className="font-medium text-slate-900">{order.first_name ? `${order.first_name} ${order.last_name}` : 'Guest'}</div>
-                        <div className="text-slate-500 text-xs">{order.email}</div>
+                    <tr key={order.id} className="hover:bg-brand-blush/20 transition-colors duration-200">
+                      <td className="py-5 px-8 text-sm font-bold text-brand-brown font-serif tracking-wide">{order.order_number}</td>
+                      <td className="py-5 px-8">
+                        <div className="font-bold text-brand-charcoal">{order.first_name ? `${order.first_name} ${order.last_name}` : 'Guest'}</div>
+                        <div className="text-brand-muted text-xs mt-0.5">{order.email}</div>
                       </td>
-                      <td className="py-4 px-6 text-sm text-slate-500">
+                      <td className="py-5 px-8 text-sm font-medium text-brand-muted">
                         {new Date(order.created_at).toLocaleString()}
                       </td>
-                      <td className="py-4 px-6 text-sm font-medium text-slate-900">
+                      <td className="py-5 px-8 text-sm font-bold text-brand-brown font-serif text-left">
                         LKR {order.total_amount.toLocaleString()}
                       </td>
-                      <td className="py-4 px-6 text-sm flex items-center gap-2">
+                      <td className="py-5 px-8 text-sm flex items-center gap-2">
                         {updatingOrderId === order.id ? (
                           <div className="px-3 py-1.5 flex items-center text-slate-500 text-xs font-medium">
                             <Loader2 className="w-3 h-3 animate-spin mr-2" /> Updating...
