@@ -39,6 +39,10 @@ export default function AdminProductBuilder() {
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(null);
 
+  // New UI states
+  const [showPreviousCakesModal, setShowPreviousCakesModal] = useState(false);
+  const [cakeSearch, setCakeSearch] = useState('');
+
   useEffect(() => {
     fetchInitialData();
     if (id) {
@@ -121,10 +125,8 @@ export default function AdminProductBuilder() {
     if (cat) setCategorySearch(cat.name);
   };
 
-  const handleUseExistingProduct = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const existingId = e.target.value;
+  const handleUseExistingProduct = async (existingId: string) => {
     if (!existingId) return;
-    if (!window.confirm('This will overwrite current unsaved fields. Continue?')) return;
     
     setLoading(true);
     try {
@@ -133,7 +135,8 @@ export default function AdminProductBuilder() {
       const cleanData = {
         ...data,
         id: undefined,
-        name: data.name + ' (Copy)'
+        name: '', // Do not copy product name automatically
+        image_url: '' // Do not automatically copy image
       };
       
       const cleanVariants = (data.variants || []).map((v: any) => ({ ...v, id: crypto.randomUUID() }));
@@ -144,9 +147,10 @@ export default function AdminProductBuilder() {
       }));
 
       populateFromData({ ...cleanData, variants: cleanVariants, optionGroups: cleanGroups });
-      toast.success('Product data loaded!');
+      setShowPreviousCakesModal(false);
+      toast.success(`${data.name} details added.`);
     } catch (error) {
-      toast.error('Failed to load product details');
+      toast.error('Failed to load cake details');
     } finally {
       setLoading(false);
     }
@@ -268,7 +272,58 @@ export default function AdminProductBuilder() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto pb-12">
+    <div className="max-w-6xl mx-auto pb-32">
+      {/* Previous Cakes Picker Modal */}
+      {showPreviousCakesModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-white sticky top-0 z-10">
+              <h2 className="text-2xl font-serif font-bold text-slate-900">Choose a Previous Cake</h2>
+              <button onClick={() => setShowPreviousCakesModal(false)} className="text-slate-400 hover:text-slate-600 font-bold p-2 text-xl">✕</button>
+            </div>
+            <div className="p-6 bg-slate-50/50 border-b border-slate-100 flex flex-wrap gap-3">
+              <input 
+                type="text" 
+                value={cakeSearch}
+                onChange={e => setCakeSearch(e.target.value)}
+                placeholder="🔍 Search previous cakes..."
+                className="flex-1 min-w-[250px] px-6 py-3 rounded-xl border-none shadow-sm text-base outline-none focus:ring-2 focus:ring-brand-blush"
+              />
+            </div>
+            <div className="p-6 overflow-y-auto flex-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                {allProducts.filter(p => p.name.toLowerCase().includes(cakeSearch.toLowerCase())).map(prod => (
+                  <div key={prod.id} className="bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-brand-strawberry hover:shadow-xl hover:-translate-y-1 transition-all duration-300 ease-in-out flex flex-col group cursor-pointer">
+                    <div className="aspect-square bg-slate-100 relative overflow-hidden">
+                      {prod.image_url ? (
+                        <img src={prod.image_url} alt={prod.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-in-out" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-3xl">🎂</div>
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3">
+                        <button 
+                          onClick={() => handleUseExistingProduct(prod.id)}
+                          className="bg-white text-brand-strawberry text-sm font-bold py-1.5 px-3 rounded-lg shadow-lg hover:bg-brand-softwhite transform translate-y-4 group-hover:translate-y-0 transition-all duration-300 ease-out"
+                        >
+                          Use this
+                        </button>
+                      </div>
+                    </div>
+                    <div className="p-3 flex-1 flex flex-col">
+                      <h4 className="font-bold text-slate-900 text-sm mb-1 leading-tight line-clamp-2">{prod.name}</h4>
+                      <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-2">{categories.find(c => c.id === prod.category_id)?.name || 'Uncategorized'}</p>
+                      <div className="mt-auto">
+                        <p className="text-brand-strawberry text-sm font-bold">Rs. {prod.base_price?.toLocaleString()}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-4">
@@ -277,42 +332,54 @@ export default function AdminProductBuilder() {
           </Link>
           <div>
             <h1 className="text-2xl font-bold text-slate-900 font-serif flex items-center gap-3">
-              {id ? 'Edit Product' : 'Build Product'}
-              {!id && draftSavedAt && (
-                <span className="text-xs font-normal text-slate-400 bg-slate-100 px-2 py-1 rounded-md flex items-center">
-                  Draft saved {draftSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </span>
-              )}
+              {id ? 'Edit Cake Details' : 'Adding a New Cake'}
             </h1>
             <p className="text-slate-500 text-sm mt-1">
-              Configure product details, pricing variants, and options
+              Configure product details, sizes, pricing, and optional extras
             </p>
           </div>
         </div>
-        
-        <div className="flex items-center gap-4">
-          {!id && (
-            <select 
-              onChange={handleUseExistingProduct}
-              className="px-4 py-2.5 bg-brand-softwhite border border-brand-petal rounded-xl text-sm font-medium text-brand-charcoal outline-none cursor-pointer"
-            >
-              <option value="">Use Existing Product...</option>
-              {allProducts.map(p => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          )}
-
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="flex items-center px-6 py-2.5 bg-brand-strawberry text-white rounded-xl hover:bg-brand-rose transition-colors font-medium shadow-sm"
-          >
-            {saving ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <Save className="w-5 h-5 mr-2" />}
-            Save Changes
-          </button>
-        </div>
       </div>
+
+      {!id && allProducts.length > 0 && (
+        <div className="mb-8 bg-white rounded-2xl shadow-sm border border-slate-100 p-8">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-lg font-serif font-bold text-slate-900 uppercase tracking-wider mb-1">Start from a Previous Cake</h2>
+              <p className="text-slate-500 text-sm">Choose one of your previous products to reuse its details.</p>
+            </div>
+            <button 
+              onClick={() => setShowPreviousCakesModal(true)}
+              className="text-brand-strawberry font-medium text-sm hover:text-brand-rose flex items-center"
+            >
+              View All <ArrowLeft className="w-4 h-4 ml-1 rotate-180" />
+            </button>
+          </div>
+          
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            {allProducts.slice(0, 6).map(prod => (
+              <div key={prod.id} className="bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-brand-strawberry hover:shadow-xl hover:-translate-y-1 transition-all duration-300 ease-in-out flex flex-col group cursor-pointer" onClick={() => handleUseExistingProduct(prod.id)}>
+                <div className="aspect-square bg-slate-50 relative overflow-hidden">
+                  {prod.image_url ? (
+                    <img src={prod.image_url} alt={prod.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-in-out" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-3xl">🎂</div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-2">
+                    <span className="bg-white text-brand-strawberry text-center text-xs font-bold py-1.5 px-2 rounded-lg shadow-md transform translate-y-2 group-hover:translate-y-0 transition-all duration-300 ease-out">
+                      Use
+                    </span>
+                  </div>
+                </div>
+                <div className="p-3">
+                  <h4 className="font-bold text-slate-900 text-xs truncate mb-1">{prod.name}</h4>
+                  <p className="text-brand-strawberry text-xs font-bold">Rs. {prod.base_price?.toLocaleString()}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="flex gap-8">
         {/* Sidebar Nav */}
@@ -320,22 +387,35 @@ export default function AdminProductBuilder() {
           <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-2 flex flex-col gap-1 sticky top-8">
             <button
               onClick={() => setActiveTab('general')}
-              className={`px-4 py-3 rounded-xl text-left text-sm font-medium transition-colors ${activeTab === 'general' ? 'bg-brand-rose/10 text-brand-strawberry' : 'text-slate-600 hover:bg-slate-50'}`}
+              className={`px-4 py-3 rounded-xl text-left text-sm font-medium transition-colors flex items-center gap-2 ${activeTab === 'general' ? 'bg-brand-rose/10 text-brand-strawberry' : 'text-slate-600 hover:bg-slate-50'}`}
             >
-              General Information
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center text-[10px] ${activeTab === 'general' || formData.name ? 'border-brand-strawberry text-brand-strawberry' : 'border-slate-300'}`}>
+                {(activeTab !== 'general' && formData.name) ? '✓' : '1'}
+              </div>
+              Product Details
             </button>
             <button
               onClick={() => setActiveTab('variants')}
               className={`px-4 py-3 rounded-xl text-left text-sm font-medium transition-colors flex items-center justify-between ${activeTab === 'variants' ? 'bg-brand-rose/10 text-brand-strawberry' : 'text-slate-600 hover:bg-slate-50'}`}
             >
-              Pricing Variants
+              <div className="flex items-center gap-2">
+                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center text-[10px] ${activeTab === 'variants' || variants.length > 0 ? 'border-brand-strawberry text-brand-strawberry' : 'border-slate-300'}`}>
+                  {(activeTab !== 'variants' && variants.length > 0) ? '✓' : '2'}
+                </div>
+                Sizes & Pricing
+              </div>
               <span className="bg-slate-100 text-slate-600 text-xs py-0.5 px-2 rounded-full">{variants.length}</span>
             </button>
             <button
               onClick={() => setActiveTab('options')}
               className={`px-4 py-3 rounded-xl text-left text-sm font-medium transition-colors flex items-center justify-between ${activeTab === 'options' ? 'bg-brand-rose/10 text-brand-strawberry' : 'text-slate-600 hover:bg-slate-50'}`}
             >
-              Option Groups
+              <div className="flex items-center gap-2">
+                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center text-[10px] ${activeTab === 'options' || optionGroups.length > 0 ? 'border-brand-strawberry text-brand-strawberry' : 'border-slate-300'}`}>
+                  {(activeTab !== 'options' && optionGroups.length > 0) ? '✓' : '3'}
+                </div>
+                Choices & Add-ons
+              </div>
               <span className="bg-slate-100 text-slate-600 text-xs py-0.5 px-2 rounded-full">{optionGroups.length}</span>
             </button>
           </div>
@@ -590,7 +670,7 @@ export default function AdminProductBuilder() {
             <div className="space-y-6">
               <div className="flex items-center justify-between border-b pb-2">
                 <div>
-                  <h2 className="text-lg font-serif font-semibold text-slate-900">Option Groups</h2>
+                  <h2 className="text-lg font-serif font-semibold text-slate-900">Choices & Add-ons</h2>
                   <p className="text-sm text-slate-500">e.g., Flavor Upgrades, Custom Message, Toppers</p>
                 </div>
                 <button
@@ -598,18 +678,18 @@ export default function AdminProductBuilder() {
                   className="flex items-center px-4 py-2 bg-brand-rose/20 text-brand-strawberry rounded-xl hover:bg-brand-rose/30 transition-colors text-sm font-medium"
                 >
                   <Plus className="w-4 h-4 mr-1.5" />
-                  Add Option Group
+                  Add Choice
                 </button>
               </div>
 
               {optionGroups.length === 0 ? (
                 <div className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                  <p className="text-slate-500">No option groups added. Product has no add-ons or choices.</p>
+                  <p className="text-slate-500">No extra choices added. Product has no add-ons or customizations.</p>
                 </div>
               ) : (
                 <div className="space-y-6">
                   {optionGroups.map((group, gIndex) => (
-                    <div key={group.id || gIndex} className="border border-slate-200 rounded-2xl overflow-hidden">
+                    <div key={group.id || gIndex} className="border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:border-brand-petal transition-colors">
                       <div className="bg-slate-50 p-4 border-b border-slate-200 flex items-center justify-between">
                         <div className="flex gap-4 flex-1">
                           <div className="flex-1">
@@ -620,7 +700,7 @@ export default function AdminProductBuilder() {
                                 newGroups[gIndex].name = e.target.value;
                                 setOptionGroups(newGroups);
                               }}
-                              placeholder="Group Name (e.g., Select Flavor)"
+                              placeholder="Choice Name (e.g., Select Flavor)"
                               className="w-full bg-transparent font-medium text-slate-900 outline-none placeholder:text-slate-400"
                             />
                           </div>
@@ -631,14 +711,14 @@ export default function AdminProductBuilder() {
                               newGroups[gIndex].inputType = e.target.value as any;
                               setOptionGroups(newGroups);
                             }}
-                            className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-sm outline-none"
+                            className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm outline-none font-medium text-slate-700"
                           >
                             <option value="radio">Single Choice (Radio)</option>
                             <option value="checkbox">Multiple Choice (Checkboxes)</option>
                             <option value="dropdown">Dropdown</option>
                             <option value="text">Text Input (Message)</option>
                           </select>
-                          <label className="flex items-center gap-2 text-sm text-slate-700">
+                          <label className="flex items-center gap-2 text-sm text-slate-700 font-medium">
                             <input
                               type="checkbox"
                               checked={!!group.isRequired}
@@ -647,9 +727,9 @@ export default function AdminProductBuilder() {
                                 newGroups[gIndex].isRequired = e.target.checked;
                                 setOptionGroups(newGroups);
                               }}
-                              className="rounded text-brand-strawberry focus:ring-brand-strawberry"
+                              className="rounded border-slate-300 text-brand-strawberry focus:ring-brand-strawberry w-4 h-4"
                             />
-                            Required
+                            Customer must select this
                           </label>
                         </div>
                         <button
@@ -666,7 +746,7 @@ export default function AdminProductBuilder() {
                       <div className="p-4 bg-white">
                         {group.inputType === 'text' ? (
                           <div className="text-sm text-slate-500">
-                            <label className="block mb-1">Max Characters</label>
+                            <label className="block mb-1">Max Characters allowed</label>
                             <input
                               type="number"
                               value={group.maxChar || ''}
@@ -675,13 +755,13 @@ export default function AdminProductBuilder() {
                                 newGroups[gIndex].maxChar = Number(e.target.value);
                                 setOptionGroups(newGroups);
                               }}
-                              className="border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-brand-blush"
+                              className="border border-slate-200 rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-brand-blush max-w-[200px]"
                               placeholder="Unlimited"
                             />
                           </div>
                         ) : (
                           <div>
-                            <div className="space-y-2 mb-3">
+                            <div className="space-y-3 mb-4">
                               {(group.options || []).map((opt, oIndex) => (
                                 <div key={opt.id || oIndex} className="flex gap-3 items-center">
                                   <GripVertical className="w-4 h-4 text-slate-300 cursor-grab" />
@@ -693,10 +773,10 @@ export default function AdminProductBuilder() {
                                       setOptionGroups(newGroups);
                                     }}
                                     placeholder="Option Label (e.g., Chocolate Truffle)"
-                                    className="flex-1 px-3 py-1.5 text-sm border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-brand-blush"
+                                    className="flex-1 px-4 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-brand-blush"
                                   />
                                   <div className="relative">
-                                    <span className="absolute left-3 top-1.5 text-slate-400 text-sm">+</span>
+                                    <span className="absolute left-3 top-2 text-slate-400 text-sm">Rs. +</span>
                                     <input
                                       type="number"
                                       value={opt.priceModifier || 0}
@@ -705,7 +785,7 @@ export default function AdminProductBuilder() {
                                         newGroups[gIndex].options![oIndex].priceModifier = Number(e.target.value);
                                         setOptionGroups(newGroups);
                                       }}
-                                      className="w-24 pl-6 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-brand-blush"
+                                      className="w-32 pl-10 pr-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-brand-blush"
                                       placeholder="0"
                                     />
                                   </div>
@@ -715,7 +795,7 @@ export default function AdminProductBuilder() {
                                       newGroups[gIndex].options = newGroups[gIndex].options!.filter((_, i) => i !== oIndex);
                                       setOptionGroups(newGroups);
                                     }}
-                                    className="p-1.5 text-slate-400 hover:text-red-500"
+                                    className="p-2 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors"
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
@@ -733,7 +813,7 @@ export default function AdminProductBuilder() {
                                 }];
                                 setOptionGroups(newGroups);
                               }}
-                              className="text-sm font-medium text-brand-strawberry hover:text-brand-rose flex items-center"
+                              className="text-sm font-medium text-brand-strawberry hover:text-brand-rose flex items-center px-2 py-1 rounded-md hover:bg-brand-rose/10 transition-colors"
                             >
                               <Plus className="w-4 h-4 mr-1" /> Add Option
                             </button>
@@ -747,6 +827,35 @@ export default function AdminProductBuilder() {
             </div>
           )}
 
+        </div>
+      </div>
+      
+      {/* STICKY SAVE BAR */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.1)] py-4 px-8 z-40 transform transition-transform">
+        <div className="max-w-6xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-4">
+             {draftSavedAt && !id && (
+                <span className="text-sm text-slate-500 flex items-center">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 mr-2"></span>
+                  Draft saved {draftSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+             )}
+          </div>
+          <div className="flex items-center gap-3">
+             <button
+                className="px-6 py-2.5 border border-slate-200 text-slate-700 font-medium rounded-xl hover:bg-slate-50 transition-colors"
+             >
+                Preview
+             </button>
+             <button
+               onClick={handleSave}
+               disabled={saving}
+               className="flex items-center px-8 py-2.5 bg-brand-strawberry text-white rounded-xl hover:bg-brand-rose transition-colors font-medium shadow-sm hover:shadow-md"
+             >
+               {saving ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <Save className="w-5 h-5 mr-2" />}
+               Publish Cake
+             </button>
+          </div>
         </div>
       </div>
     </div>
