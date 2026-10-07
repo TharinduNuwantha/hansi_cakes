@@ -11,6 +11,7 @@ export default function AdminProductBuilder() {
   const [loading, setLoading] = useState(!!id);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('general');
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [formData, setFormData] = useState<Partial<Product>>({
     name: '',
@@ -53,7 +54,35 @@ export default function AdminProductBuilder() {
     }
   };
 
+  const validateForm = () => {
+    const newErrors: Record<string, string> = {};
+    if (!formData.name?.trim()) newErrors.name = 'Product name is required';
+    if (formData.base_price === undefined || formData.base_price < 0) newErrors.base_price = 'Valid base price is required';
+    if (!formData.short_description?.trim()) newErrors.short_description = 'Short description is required';
+    
+    // Validate variants
+    if (variants.some(v => !v.label?.trim() || v.price === undefined || v.price < 0)) {
+      newErrors.variants = 'All variants must have a valid label and price';
+    }
+
+    // Validate options
+    if (optionGroups.some(g => !g.name?.trim())) {
+      newErrors.options = 'All option groups must have a name';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleSave = async () => {
+    if (!validateForm()) {
+      if (errors.name || errors.base_price || errors.short_description) setActiveTab('general');
+      else if (errors.variants) setActiveTab('variants');
+      else if (errors.options) setActiveTab('options');
+      toast.error('Please fix all validation errors before saving');
+      return;
+    }
+
     setSaving(true);
     try {
       const data = new FormData();
@@ -190,9 +219,13 @@ export default function AdminProductBuilder() {
                   <label className="block text-sm font-medium text-slate-700 mb-1">Product Name</label>
                   <input
                     value={formData.name}
-                    onChange={e => setFormData({...formData, name: e.target.value})}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-blush outline-none"
+                    onChange={e => {
+                      setFormData({...formData, name: e.target.value});
+                      if (e.target.value.trim()) setErrors({...errors, name: ''});
+                    }}
+                    className={`w-full px-4 py-2.5 rounded-xl border focus:ring-2 outline-none transition-colors ${errors.name ? 'border-red-500 focus:ring-red-200' : 'border-slate-200 focus:ring-brand-blush focus:border-brand-blush'}`}
                   />
+                  {errors.name && <p className="text-red-500 text-xs mt-1 font-medium animate-in slide-in-from-top-1">{errors.name}</p>}
                 </div>
                 
                 <div>
@@ -200,10 +233,17 @@ export default function AdminProductBuilder() {
                   <input
                     type="number"
                     value={formData.base_price}
-                    onChange={e => setFormData({...formData, base_price: Number(e.target.value)})}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-blush outline-none"
+                    onChange={e => {
+                      setFormData({...formData, base_price: Number(e.target.value)});
+                      if (Number(e.target.value) >= 0) setErrors({...errors, base_price: ''});
+                    }}
+                    className={`w-full px-4 py-2.5 rounded-xl border focus:ring-2 outline-none transition-colors ${errors.base_price ? 'border-red-500 focus:ring-red-200' : 'border-slate-200 focus:ring-brand-blush focus:border-brand-blush'}`}
                   />
-                  <p className="text-xs text-slate-500 mt-1">Fallback price if no variants exist.</p>
+                  {errors.base_price ? (
+                    <p className="text-red-500 text-xs mt-1 font-medium animate-in slide-in-from-top-1">{errors.base_price}</p>
+                  ) : (
+                    <p className="text-xs text-slate-500 mt-1">Fallback price if no variants exist.</p>
+                  )}
                 </div>
 
                 <div>
@@ -224,9 +264,13 @@ export default function AdminProductBuilder() {
                   <label className="block text-sm font-medium text-slate-700 mb-1">Short Description</label>
                   <input
                     value={formData.short_description}
-                    onChange={e => setFormData({...formData, short_description: e.target.value})}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-blush outline-none"
+                    onChange={e => {
+                      setFormData({...formData, short_description: e.target.value});
+                      if (e.target.value.trim()) setErrors({...errors, short_description: ''});
+                    }}
+                    className={`w-full px-4 py-2.5 rounded-xl border focus:ring-2 outline-none transition-colors ${errors.short_description ? 'border-red-500 focus:ring-red-200' : 'border-slate-200 focus:ring-brand-blush focus:border-brand-blush'}`}
                   />
+                  {errors.short_description && <p className="text-red-500 text-xs mt-1 font-medium animate-in slide-in-from-top-1">{errors.short_description}</p>}
                 </div>
                 
                 <div className="col-span-2">
