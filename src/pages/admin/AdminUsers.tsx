@@ -29,6 +29,30 @@ export default function AdminUsers() {
     (u.email && u.email.toLowerCase().includes(search.toLowerCase()))
   );
 
+  const handleExportCSV = () => {
+    if (filteredUsers.length === 0) {
+      toast.error('No users to export');
+      return;
+    }
+    const headers = ['Name', 'Email', 'Phone', 'Role', 'Status', 'Joined Date'];
+    const csvContent = [
+      headers.join(','),
+      ...filteredUsers.map((u: any) => 
+        `"${u.first_name} ${u.last_name}","${u.email}","${u.phone || ''}","${u.role}","${u.is_verified ? 'Verified' : 'Unverified'}","${new Date(u.created_at).toLocaleDateString()}"`
+      )
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `users_export_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div>
       <div className="flex justify-between items-center mb-8">
@@ -36,6 +60,13 @@ export default function AdminUsers() {
           <h1 className="text-2xl font-bold text-slate-900 font-serif tracking-wide">Customers</h1>
           <p className="text-slate-500 mt-1">View and manage registered users.</p>
         </div>
+        <button 
+          onClick={handleExportCSV}
+          className="flex items-center px-4 py-2.5 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition-colors font-medium shadow-sm"
+        >
+          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+          Export CSV
+        </button>
       </div>
 
       <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-brand-rose/20 overflow-hidden">
@@ -47,7 +78,7 @@ export default function AdminUsers() {
               placeholder="Search users..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-brand-blush outline-none"
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-brand-blush outline-none"
             />
           </div>
         </div>

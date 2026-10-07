@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { createHash } from 'node:crypto';
 import * as bcrypt from 'bcryptjs';
-import * as jwt from 'jsonwebtoken';
+import { sign, verify } from 'hono/jwt';
 import { OAuth2Client } from 'google-auth-library';
 
 type Bindings = {
@@ -19,6 +19,20 @@ app.use('/*', cors({ origin: '*' }));
 
 app.get('/', (c) => {
   return c.text('Hansi Cakes API is running!');
+});
+
+app.get('/api/test-jwt', async (c) => {
+  try {
+    const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24;
+    const token = await sign(
+      { id: '123', email: 'test@example.com', role: 'admin', exp },
+      c.env.JWT_SECRET || 'fallback_secret'
+    );
+    const decoded = await verify(token, c.env.JWT_SECRET || 'fallback_secret', "HS256");
+    return c.json({ success: true, token, decoded });
+  } catch (e: any) {
+    return c.json({ success: false, error: e.message });
+  }
 });
 
 // Helper to upload to Cloudinary
@@ -125,10 +139,10 @@ app.post('/api/auth/login', async (c) => {
       return c.json({ error: "Please verify your email first" }, 403);
     }
     
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      c.env.JWT_SECRET || 'fallback_secret',
-      { expiresIn: '24h' }
+    const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24; // 24h
+    const token = await sign(
+      { id: user.id, email: user.email, role: user.role, exp },
+      c.env.JWT_SECRET || 'fallback_secret'
     );
     
     return c.json({
@@ -199,10 +213,10 @@ app.post('/api/auth/google', async (c) => {
       }
     }
     
-    const jwtToken = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      c.env.JWT_SECRET || 'fallback_secret',
-      { expiresIn: '24h' }
+    const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24; // 24h
+    const jwtToken = await sign(
+      { id: user.id, email: user.email, role: user.role, exp },
+      c.env.JWT_SECRET || 'fallback_secret'
     );
     
     return c.json({
@@ -594,10 +608,11 @@ const authMiddleware = async (c: any, next: any) => {
   }
   const token = authHeader.split(' ')[1];
   try {
-    const decoded: any = jwt.verify(token, c.env.JWT_SECRET || 'fallback_secret');
+    const decoded: any = await verify(token, c.env.JWT_SECRET || 'fallback_secret', "HS256");
     c.set('user', decoded);
     await next();
   } catch (err) {
+    console.error('authMiddleware error:', err);
     return c.json({ error: 'Invalid token' }, 401);
   }
 };
@@ -650,13 +665,14 @@ const adminMiddleware = async (c: any, next: any) => {
   }
   const token = authHeader.split(' ')[1];
   try {
-    const decoded: any = jwt.verify(token, c.env.JWT_SECRET || 'fallback_secret');
+    const decoded: any = await verify(token, c.env.JWT_SECRET || 'fallback_secret', "HS256");
     if (decoded.role !== 'admin') {
       return c.json({ error: 'Forbidden' }, 403);
     }
     c.set('user', decoded);
     await next();
   } catch (err) {
+    console.error('adminMiddleware error:', err);
     return c.json({ error: 'Invalid token' }, 401);
   }
 };

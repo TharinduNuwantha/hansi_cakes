@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Outlet, Link, useLocation, Navigate } from 'react-router-dom';
-import { LayoutDashboard, ShoppingBag, CakeSlice, Users, Settings, LogOut, Menu, X } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, CakeSlice, Users, Settings, LogOut, Menu, X, Bell, Search, Plus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useOrders } from '../../context/OrderContext';
 
 export default function AdminLayout() {
   const { user, isAuthenticated, logout } = useAuth();
+  const { orders } = useOrders();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   if (!isAuthenticated || user?.role !== 'admin') {
     return <Navigate to="/login" replace />;
@@ -20,77 +23,137 @@ export default function AdminLayout() {
     { name: 'Settings', path: '/admin/settings', icon: Settings },
   ];
 
+  const recentOrders = orders.slice(0, 5);
+  const pendingOrders = orders.filter(o => o.orderStatus === 'ORDER RECEIVED' || o.orderStatus === 'pending');
+
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-      {/* Mobile Sidebar Overlay */}
-      {mobileMenuOpen && (
-        <div 
-          className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-        />
-      )}
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+      {/* Top Navbar */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            {/* Logo and Desktop Nav */}
+            <div className="flex items-center">
+              <Link to="/admin" className="flex items-center mr-8">
+                <span className="text-xl font-serif font-bold tracking-tight text-slate-900">
+                  Hansi Cakes <span className="text-brand-strawberry">Admin</span>
+                </span>
+              </Link>
+              
+              <nav className="hidden md:flex space-x-1">
+                {navItems.map((item) => {
+                  const isActive = location.pathname === item.path || (item.path !== '/admin' && location.pathname.startsWith(item.path));
+                  return (
+                    <Link
+                      key={item.name}
+                      to={item.path}
+                      className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                        isActive 
+                          ? 'bg-slate-100 text-slate-900' 
+                          : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                    >
+                      {item.name}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
 
-      {/* Sidebar */}
-      <aside className={`w-64 bg-white border-r border-slate-200 flex flex-col fixed h-full z-50 transition-transform duration-300 ease-in-out lg:translate-x-0 pt-16 lg:pt-20 ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="p-6 border-b border-slate-100">
-          <h2 className="text-xl font-serif text-brand-brown font-bold tracking-wide">Admin Panel</h2>
-          <p className="text-sm text-slate-500 mt-1">Hansi Cakes Management</p>
-        </div>
+            {/* Right side utilities */}
+            <div className="flex items-center space-x-4">
+              {/* Quick Actions */}
+              <div className="hidden sm:flex items-center space-x-2 mr-2">
+                <Link to="/admin/products/build" className="text-xs font-medium bg-slate-900 text-white px-3 py-1.5 rounded-md hover:bg-slate-800 transition-colors flex items-center">
+                  <Plus className="w-3.5 h-3.5 mr-1" /> Product
+                </Link>
+              </div>
 
-        <nav className="flex-1 overflow-y-auto py-4">
-          <ul className="space-y-1 px-3">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = location.pathname === item.path;
-              return (
-                <li key={item.name}>
-                  <Link
-                    to={item.path}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center px-4 py-3 rounded-xl transition-colors ${
-                      isActive 
-                        ? 'bg-brand-rose/20 text-brand-strawberry font-medium' 
-                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                    }`}
-                  >
-                    <Icon className={`w-5 h-5 mr-3 ${isActive ? 'text-brand-strawberry' : 'text-slate-400'}`} />
-                    {item.name}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+              {/* Notifications */}
+              <div className="relative">
+                <button 
+                  onClick={() => setNotificationsOpen(!notificationsOpen)}
+                  className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors relative"
+                >
+                  <Bell className="w-5 h-5" />
+                  {pendingOrders.length > 0 && (
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-strawberry rounded-full ring-2 ring-white"></span>
+                  )}
+                </button>
 
-        <div className="p-4 border-t border-slate-200">
-          <button 
-            onClick={() => { logout(); window.location.href = '/'; }}
-            className="flex items-center w-full px-4 py-3 text-red-600 hover:bg-red-50 rounded-xl transition-colors"
-          >
-            <LogOut className="w-5 h-5 mr-3" />
-            Sign Out
-          </button>
-        </div>
-      </aside>
+                {notificationsOpen && (
+                  <div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-slate-200 py-2 z-50">
+                    <div className="px-4 py-2 border-b border-slate-100 flex justify-between items-center">
+                      <h3 className="text-sm font-bold">Notifications</h3>
+                      <span className="text-xs bg-slate-100 px-2 py-0.5 rounded-full">{pendingOrders.length} New</span>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto">
+                      {pendingOrders.length > 0 ? (
+                        pendingOrders.map(order => (
+                          <Link key={order.orderId} to={`/admin/orders`} className="block px-4 py-3 hover:bg-slate-50 border-b border-slate-50 last:border-0">
+                            <p className="text-sm font-medium text-slate-900">New Order: {order.orderId}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">LKR {order.total?.toLocaleString()}</p>
+                          </Link>
+                        ))
+                      ) : (
+                        <div className="px-4 py-6 text-center text-sm text-slate-500">
+                          No new notifications
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
 
-      {/* Main Content */}
-      <main className="flex-1 lg:ml-64 pt-16 lg:pt-20 w-full overflow-x-hidden">
-        {/* Mobile Header Toggle */}
-        <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b border-slate-200 z-30 flex items-center px-4 justify-between">
-          <div className="flex items-center">
-            <button 
-              onClick={() => setMobileMenuOpen(true)}
-              className="p-2 -ml-2 mr-2 text-slate-600 hover:bg-slate-100 rounded-lg"
-            >
-              <Menu className="w-6 h-6" />
-            </button>
-            <h2 className="text-lg font-serif text-brand-brown font-bold tracking-wide">Admin Panel</h2>
+              {/* Profile / Logout */}
+              <div className="flex items-center pl-4 border-l border-slate-200">
+                <div className="hidden md:block text-right mr-3">
+                  <div className="text-sm font-medium text-slate-900">{user?.first_name}</div>
+                  <div className="text-xs text-slate-500 capitalize">{user?.role}</div>
+                </div>
+                <button 
+                  onClick={() => { logout(); window.location.href = '/'; }}
+                  className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors"
+                  title="Sign Out"
+                >
+                  <LogOut className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Mobile menu button */}
+              <button 
+                className="md:hidden p-2 text-slate-400 hover:bg-slate-100 rounded-md"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              >
+                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="p-4 md:p-8">
-          <Outlet />
-        </div>
+        {/* Mobile Navigation */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-slate-200 bg-white">
+            <div className="px-2 pt-2 pb-3 space-y-1">
+              {navItems.map((item) => (
+                <Link
+                  key={item.name}
+                  to={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-50 flex items-center"
+                >
+                  <item.icon className="w-5 h-5 mr-3 text-slate-400" />
+                  {item.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <Outlet />
       </main>
     </div>
   );

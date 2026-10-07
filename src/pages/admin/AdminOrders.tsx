@@ -94,6 +94,31 @@ export default function AdminOrders() {
     return matchesSearch && matchesStatus && matchesPayment && matchesDate;
   }).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
+  const handleExportCSV = () => {
+    if (filteredOrders.length === 0) {
+      toast.error('No orders to export');
+      return;
+    }
+    
+    const headers = ['Order ID', 'Customer Name', 'Customer Email', 'Date', 'Status', 'Payment Status', 'Total (LKR)'];
+    const csvContent = [
+      headers.join(','),
+      ...filteredOrders.map((o: any) => 
+        `"${o.order_number}","${o.first_name || ''} ${o.last_name || ''}","${o.email || ''}","${new Date(o.created_at).toLocaleString()}","${o.order_status}","${o.payment_status}","${o.total_amount}"`
+      )
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `orders_export_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div>
       <div className="flex justify-between items-center mb-8">
@@ -101,6 +126,13 @@ export default function AdminOrders() {
           <h1 className="text-2xl font-bold text-slate-900 font-serif tracking-wide">Orders</h1>
           <p className="text-slate-500 mt-1">Manage and update customer orders.</p>
         </div>
+        <button 
+          onClick={handleExportCSV}
+          className="flex items-center px-4 py-2.5 bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition-colors font-medium shadow-sm"
+        >
+          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+          Export CSV
+        </button>
       </div>
 
       <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-brand-rose/20 overflow-hidden mb-8">

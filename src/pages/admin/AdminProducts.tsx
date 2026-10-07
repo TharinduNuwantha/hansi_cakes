@@ -59,9 +59,37 @@ export default function AdminProducts() {
     }
   };
 
-  const filteredProducts = products.filter(p => 
-    p.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const [statusFilter, setStatusFilter] = useState('');
+  
+  const filteredProducts = products.filter(p => {
+    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase());
+    const matchesStatus = statusFilter ? (statusFilter === 'active' ? p.is_active : !p.is_active) : true;
+    return matchesSearch && matchesStatus;
+  });
+
+  const handleExportCSV = () => {
+    if (filteredProducts.length === 0) {
+      toast.error('No products to export');
+      return;
+    }
+    const headers = ['Product ID', 'Name', 'Slug', 'Base Price (LKR)', 'Availability', 'Status'];
+    const csvContent = [
+      headers.join(','),
+      ...filteredProducts.map((p: any) => 
+        `"${p.id}","${p.name}","${p.slug}","${p.base_price}","${p.availability}","${p.is_active ? 'Active' : 'Inactive'}"`
+      )
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `products_export_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   return (
     <div>
@@ -70,17 +98,26 @@ export default function AdminProducts() {
           <h1 className="text-2xl font-bold text-slate-900 font-serif tracking-wide">Products</h1>
           <p className="text-slate-500 mt-1">Manage your catalog, variants, and options.</p>
         </div>
-        <Link 
-          to="/admin/products/build"
-          className="flex items-center px-4 py-2.5 bg-brand-strawberry text-white rounded-xl hover:bg-brand-rose transition-colors font-medium shadow-sm shadow-brand-rose/20"
-        >
-          <Plus className="w-5 h-5 mr-2" />
-          Add Product
-        </Link>
+        <div className="flex space-x-3">
+          <button 
+            onClick={handleExportCSV}
+            className="flex items-center px-4 py-2.5 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition-colors font-medium shadow-sm"
+          >
+            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            Export CSV
+          </button>
+          <Link 
+            to="/admin/products/build"
+            className="flex items-center px-4 py-2.5 bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition-colors font-medium shadow-sm"
+          >
+            <Plus className="w-5 h-5 mr-2" />
+            Add Product
+          </Link>
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-brand-rose/20 overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="p-4 border-b border-slate-100 flex flex-wrap gap-4 items-center justify-between">
           <div className="relative w-72">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input 
@@ -88,8 +125,19 @@ export default function AdminProducts() {
               placeholder="Search products..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-brand-blush outline-none"
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-brand-blush outline-none"
             />
+          </div>
+          <div className="flex items-center space-x-3">
+            <select 
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-brand-blush outline-none cursor-pointer"
+            >
+              <option value="">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
           </div>
         </div>
 
