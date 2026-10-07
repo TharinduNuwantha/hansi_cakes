@@ -217,22 +217,27 @@ export default function AdminOrders() {
                             <Loader2 className="w-3 h-3 animate-spin mr-2" /> Updating...
                           </div>
                         ) : (
-                          <select
-                            value={order.order_status}
-                            onChange={(e) => handleStatusChange(order.id, order.order_status, e.target.value)}
-                            className={`px-3 py-1.5 rounded-full text-xs font-medium capitalize border outline-none appearance-none cursor-pointer
-                              ${order.order_status === 'completed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 
-                                order.order_status === 'pending' ? 'bg-amber-50 text-amber-700 border-amber-200' : 
-                                order.order_status === 'cancelled' ? 'bg-red-50 text-red-700 border-red-200' :
-                                'bg-blue-50 text-blue-700 border-blue-200'}`}
-                          >
-                            <option value="pending">Pending</option>
-                            <option value="confirmed">Confirmed</option>
-                            <option value="preparing">Preparing</option>
-                            <option value="ready">Ready</option>
-                            <option value="completed">Completed</option>
-                            <option value="cancelled">Cancelled</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              value={order.order_status}
+                              onChange={(e) => handleStatusChange(order.id, order.order_status, e.target.value)}
+                              className={`px-3 py-1.5 pr-8 rounded-full text-xs font-bold uppercase tracking-wider border outline-none appearance-none cursor-pointer transition-colors shadow-sm
+                                ${order.order_status === 'completed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 
+                                  order.order_status === 'pending' ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' : 
+                                  order.order_status === 'cancelled' ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100' :
+                                  'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'}`}
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="confirmed">Confirmed</option>
+                              <option value="preparing">Preparing</option>
+                              <option value="ready">Ready</option>
+                              <option value="completed">Completed</option>
+                              <option value="cancelled">Cancelled</option>
+                            </select>
+                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2">
+                              <svg className="w-3 h-3 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                          </div>
                         )}
                       </td>
                       <td className="py-4 px-6 text-sm">
