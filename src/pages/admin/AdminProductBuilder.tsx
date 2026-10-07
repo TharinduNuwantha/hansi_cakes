@@ -42,6 +42,7 @@ export default function AdminProductBuilder() {
   // New UI states
   const [showPreviousCakesModal, setShowPreviousCakesModal] = useState(false);
   const [cakeSearch, setCakeSearch] = useState('');
+  const [copiedFromProduct, setCopiedFromProduct] = useState<any>(null);
 
   useEffect(() => {
     fetchInitialData();
@@ -131,12 +132,9 @@ export default function AdminProductBuilder() {
     setLoading(true);
     try {
       const data = await adminService.getProduct(existingId);
-      // Strip IDs so it creates new records when saving
       const cleanData = {
         ...data,
         id: undefined,
-        name: '', // Do not copy product name automatically
-        image_url: '' // Do not automatically copy image
       };
       
       const cleanVariants = (data.variants || []).map((v: any) => ({ ...v, id: crypto.randomUUID() }));
@@ -147,12 +145,39 @@ export default function AdminProductBuilder() {
       }));
 
       populateFromData({ ...cleanData, variants: cleanVariants, optionGroups: cleanGroups });
+      setCopiedFromProduct(data);
       setShowPreviousCakesModal(false);
       toast.success(`${data.name} details added.`);
     } catch (error) {
       toast.error('Failed to load cake details');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleClearForm = () => {
+    if (window.confirm('Clear the form and start fresh? All entered data will be lost.')) {
+      setCopiedFromProduct(null);
+      setFormData({
+        name: '',
+        short_description: '',
+        description: '',
+        base_price: 0,
+        category_id: 'cat_1',
+        availability: 'AVAILABLE',
+        is_active: 1,
+        status: 'active',
+        lead_time_hours: 48,
+        is_customizable: 0,
+        tags: '',
+        badges: '',
+        image_url: ''
+      });
+      setVariants([]);
+      setOptionGroups([]);
+      setImagePreview('');
+      setImageFile(null);
+      setCategorySearch('');
     }
   };
 
@@ -341,8 +366,8 @@ export default function AdminProductBuilder() {
         </div>
       </div>
 
-      {!id && allProducts.length > 0 && (
-        <div className="mb-8 bg-white rounded-2xl shadow-sm border border-slate-100 p-8">
+      {!id && allProducts.length > 0 && !copiedFromProduct && (
+        <div className="mb-8 bg-white rounded-2xl shadow-sm border border-slate-100 p-6 md:p-8">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="text-lg font-serif font-bold text-slate-900 uppercase tracking-wider mb-1">Start from a Previous Cake</h2>
@@ -350,15 +375,15 @@ export default function AdminProductBuilder() {
             </div>
             <button 
               onClick={() => setShowPreviousCakesModal(true)}
-              className="text-brand-strawberry font-medium text-sm hover:text-brand-rose flex items-center"
+              className="text-brand-strawberry font-medium text-sm hover:text-brand-rose flex items-center flex-shrink-0 ml-4"
             >
               View All <ArrowLeft className="w-4 h-4 ml-1 rotate-180" />
             </button>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          <div className="flex md:grid md:grid-cols-4 lg:grid-cols-6 gap-4 overflow-x-auto pb-4 snap-x hide-scrollbar -mx-2 px-2 md:mx-0 md:px-0">
             {allProducts.slice(0, 6).map(prod => (
-              <div key={prod.id} className="bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-brand-strawberry hover:shadow-xl hover:-translate-y-1 transition-all duration-300 ease-in-out flex flex-col group cursor-pointer" onClick={() => handleUseExistingProduct(prod.id)}>
+              <div key={prod.id} className="min-w-[140px] md:min-w-0 flex-shrink-0 snap-start bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-brand-strawberry hover:shadow-xl md:hover:-translate-y-1 transition-all duration-300 ease-in-out flex flex-col group cursor-pointer" onClick={() => handleUseExistingProduct(prod.id)}>
                 <div className="aspect-square bg-slate-50 relative overflow-hidden">
                   {prod.image_url ? (
                     <img src={prod.image_url} alt={prod.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-in-out" />
@@ -381,13 +406,40 @@ export default function AdminProductBuilder() {
         </div>
       )}
 
-      <div className="flex gap-8">
-        {/* Sidebar Nav */}
-        <div className="w-64 flex-shrink-0">
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-2 flex flex-col gap-1 sticky top-8">
+      {copiedFromProduct && (
+        <div className="mb-8 p-4 bg-brand-rose/10 border border-brand-petal rounded-xl flex items-center justify-between flex-wrap gap-4">
+          <div className="flex items-center gap-4">
+            <span className="text-sm font-medium text-slate-700 hidden sm:inline">Based on</span>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg overflow-hidden bg-white shadow-sm flex-shrink-0">
+                {copiedFromProduct.image_url ? (
+                  <img src={copiedFromProduct.image_url} className="w-full h-full object-cover" alt="" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-lg">🎂</div>
+                )}
+              </div>
+              <div>
+                <span className="font-bold text-slate-900 text-sm block">{copiedFromProduct.name}</span>
+                <span className="text-xs text-brand-strawberry font-medium">Details & image copied</span>
+              </div>
+            </div>
+          </div>
+          <button 
+            onClick={handleClearForm} 
+            className="text-sm font-medium text-slate-500 hover:text-red-500 transition-colors bg-white px-3 py-1.5 rounded-lg border border-slate-200 hover:border-red-200"
+          >
+            × Clear & Start Fresh
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-col lg:flex-row gap-8">
+        {/* Sidebar Nav (Horizontal on mobile) */}
+        <div className="lg:w-64 flex-shrink-0">
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-2 flex lg:flex-col gap-1 lg:sticky lg:top-8 overflow-x-auto hide-scrollbar">
             <button
               onClick={() => setActiveTab('general')}
-              className={`px-4 py-3 rounded-xl text-left text-sm font-medium transition-colors flex items-center gap-2 ${activeTab === 'general' ? 'bg-brand-rose/10 text-brand-strawberry' : 'text-slate-600 hover:bg-slate-50'}`}
+              className={`whitespace-nowrap px-4 py-3 rounded-xl text-left text-sm font-medium transition-colors flex items-center gap-2 ${activeTab === 'general' ? 'bg-brand-rose/10 text-brand-strawberry' : 'text-slate-600 hover:bg-slate-50'}`}
             >
               <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center text-[10px] ${activeTab === 'general' || formData.name ? 'border-brand-strawberry text-brand-strawberry' : 'border-slate-300'}`}>
                 {(activeTab !== 'general' && formData.name) ? '✓' : '1'}
@@ -396,7 +448,7 @@ export default function AdminProductBuilder() {
             </button>
             <button
               onClick={() => setActiveTab('variants')}
-              className={`px-4 py-3 rounded-xl text-left text-sm font-medium transition-colors flex items-center justify-between ${activeTab === 'variants' ? 'bg-brand-rose/10 text-brand-strawberry' : 'text-slate-600 hover:bg-slate-50'}`}
+              className={`whitespace-nowrap px-4 py-3 rounded-xl text-left text-sm font-medium transition-colors flex items-center gap-3 lg:justify-between ${activeTab === 'variants' ? 'bg-brand-rose/10 text-brand-strawberry' : 'text-slate-600 hover:bg-slate-50'}`}
             >
               <div className="flex items-center gap-2">
                 <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center text-[10px] ${activeTab === 'variants' || variants.length > 0 ? 'border-brand-strawberry text-brand-strawberry' : 'border-slate-300'}`}>
@@ -408,7 +460,7 @@ export default function AdminProductBuilder() {
             </button>
             <button
               onClick={() => setActiveTab('options')}
-              className={`px-4 py-3 rounded-xl text-left text-sm font-medium transition-colors flex items-center justify-between ${activeTab === 'options' ? 'bg-brand-rose/10 text-brand-strawberry' : 'text-slate-600 hover:bg-slate-50'}`}
+              className={`whitespace-nowrap px-4 py-3 rounded-xl text-left text-sm font-medium transition-colors flex items-center gap-3 lg:justify-between ${activeTab === 'options' ? 'bg-brand-rose/10 text-brand-strawberry' : 'text-slate-600 hover:bg-slate-50'}`}
             >
               <div className="flex items-center gap-2">
                 <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center text-[10px] ${activeTab === 'options' || optionGroups.length > 0 ? 'border-brand-strawberry text-brand-strawberry' : 'border-slate-300'}`}>
@@ -428,8 +480,8 @@ export default function AdminProductBuilder() {
           {activeTab === 'general' && (
             <div className="space-y-6">
               <h2 className="text-lg font-serif font-semibold text-slate-900 border-b pb-2">Basic Details</h2>
-              <div className="grid grid-cols-2 gap-6">
-                <div className="col-span-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-slate-700 mb-1">Product Name</label>
                   <input
                     value={formData.name}
@@ -507,7 +559,7 @@ export default function AdminProductBuilder() {
                   )}
                 </div>
 
-                <div className="col-span-2">
+                <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-slate-700 mb-1">Short Description</label>
                   <input
                     value={formData.short_description}
@@ -520,23 +572,33 @@ export default function AdminProductBuilder() {
                   {errors.short_description && <p className="text-red-500 text-xs mt-1 font-medium animate-in slide-in-from-top-1">{errors.short_description}</p>}
                 </div>
                 
-                <div className="col-span-2">
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Product Image</label>
-                  <div className="flex items-center gap-4">
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-slate-700 mb-2">Product Image</label>
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
                     {imagePreview && (
-                      <img src={imagePreview} className="w-16 h-16 rounded-lg object-cover bg-slate-50" alt="Preview" />
+                      <div className="relative">
+                        <img src={imagePreview} className="w-24 h-24 rounded-lg object-cover shadow-sm bg-white" alt="Preview" />
+                        <span className="absolute -top-2 -right-2 bg-emerald-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                          Primary
+                        </span>
+                      </div>
                     )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={e => {
-                        if (e.target.files?.[0]) {
-                          setImageFile(e.target.files[0]);
-                          setImagePreview(URL.createObjectURL(e.target.files[0]));
-                        }
-                      }}
-                      className="flex-1 text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-rose/20 file:text-brand-strawberry hover:file:bg-brand-rose/40"
-                    />
+                    <div className="flex-1">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={e => {
+                          if (e.target.files?.[0]) {
+                            setImageFile(e.target.files[0]);
+                            setImagePreview(URL.createObjectURL(e.target.files[0]));
+                          }
+                        }}
+                        className="text-sm file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-brand-rose/20 file:text-brand-strawberry hover:file:bg-brand-rose/40 cursor-pointer"
+                      />
+                      <p className="text-xs text-slate-500 mt-2">
+                        {copiedFromProduct ? 'Uploading a new image will only affect this new product.' : 'Upload a high quality square image. Maximum size 5MB.'}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -591,7 +653,7 @@ export default function AdminProductBuilder() {
                   {variants.map((variant, index) => (
                     <div key={variant.id || index} className="p-5 border border-slate-200 rounded-xl bg-slate-50/50">
                       <div className="flex gap-4">
-                        <div className="flex-1 grid grid-cols-2 gap-4">
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
                             <label className="block text-xs font-medium text-slate-500 mb-1">Label (e.g., 6 Inch)</label>
                             <input
