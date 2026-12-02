@@ -68,17 +68,83 @@ const Navbar = () => {
           <div className="flex justify-between items-center h-20">
             
             {/* Brand Logo & Monogram */}
-            <Link to="/" className="flex items-center space-x-3 group">
-              <div className="w-10 h-10 rounded-full bg-brand-blush/80 border border-brand-rose/40 flex items-center justify-center text-brand-strawberry group-hover:bg-brand-strawberry group-hover:text-white transition-all duration-300">
-                <span className="font-heading font-bold text-lg italic">H</span>
+            <Link to="/" className="flex items-center space-x-3.5 group">
+              <div className="relative w-12 h-12 flex items-center justify-center">
+                {/* Soft glowing backdrop on hover */}
+                <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-brand-strawberry/20 via-brand-rose/30 to-brand-blush opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-all duration-300 shadow-boutique-sm" />
+                {/* Ornate Patisserie Emblem SVG */}
+                <svg
+                  viewBox="0 0 48 48"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="relative w-11 h-11 text-brand-brown group-hover:text-brand-strawberry transition-colors duration-300"
+                >
+                  {/* Outer delicate double ring */}
+                  <circle
+                    cx="24"
+                    cy="24"
+                    r="21"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                    strokeOpacity="0.35"
+                  />
+                  <circle
+                    cx="24"
+                    cy="24"
+                    r="18.5"
+                    stroke="currentColor"
+                    strokeWidth="0.75"
+                    strokeDasharray="2 2"
+                    strokeOpacity="0.45"
+                  />
+                  {/* Stylized tiered cake & crown/cherry accent */}
+                  <path
+                    d="M15 31.5H33M16.5 31.5V26C16.5 24.8954 17.3954 24 18.5 24H29.5C30.6046 24 31.5 24.8954 31.5 26V31.5"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M19 24V20C19 18.8954 19.8954 18 21 18H27C28.1046 18 29 18.8954 29 20V24"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  {/* Scalloped icing drip */}
+                  <path
+                    d="M16.5 26.5C18 27.8 19.5 27.8 21 26.5C22.5 27.8 25.5 27.8 27 26.5C28.5 27.8 30 27.8 31.5 26.5"
+                    stroke="#D94A64"
+                    strokeWidth="1.3"
+                    strokeLinecap="round"
+                  />
+                  {/* Top cherry / sparkle */}
+                  <circle cx="24" cy="14.5" r="2" fill="#D94A64" />
+                  <path
+                    d="M24 12.5C24.5 11 26 10.5 27 11"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </div>
               <div className="flex flex-col">
-                <span className="font-heading font-bold text-2xl tracking-[0.06em] text-brand-brown group-hover:text-brand-strawberry transition-colors">
-                  HANSI CAKES
-                </span>
-                <span className="text-[10px] uppercase tracking-[0.25em] text-brand-muted -mt-1 font-medium">
-                  Artisan Patisserie
-                </span>
+                <div className="flex items-baseline gap-1">
+                  <span className="font-heading font-bold text-2xl tracking-[0.08em] text-brand-brown group-hover:text-brand-strawberry transition-colors duration-300">
+                    HANSI
+                  </span>
+                  <span className="font-heading italic font-semibold text-2xl tracking-[0.04em] text-brand-strawberry">
+                    Cakes
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 -mt-1">
+                  <span className="h-[1px] w-3 bg-brand-rose/70" />
+                  <span className="text-[9.5px] uppercase tracking-[0.28em] text-brand-muted font-medium">
+                    Artisan Patisserie
+                  </span>
+                  <span className="h-[1px] w-3 bg-brand-rose/70" />
+                </div>
               </div>
             </Link>
 
