@@ -465,12 +465,12 @@ app.get('/api/products/:slug', async (c) => {
       deliveryTime: product.delivery_time || '',
       leadTimeHours: product.lead_time_hours || 4,
       flavor: product.flavor || '',
-      sizes: product.sizes ? (typeof product.sizes === 'string' && product.sizes.startsWith('[') ? JSON.parse(product.sizes) : product.sizes.split(',')) : [],
+      sizes: product.sizes ? (typeof product.sizes === 'string' && product.sizes.startsWith('[') ? JSON.parse(product.sizes) : String(product.sizes).split(',')) : [],
       weight: product.weight || '',
       servings: product.servings || '',
-      ingredients: product.ingredients ? (typeof product.ingredients === 'string' && product.ingredients.startsWith('[') ? JSON.parse(product.ingredients) : product.ingredients.split(',')) : [],
-      allergens: product.allergens ? (typeof product.allergens === 'string' && product.allergens.startsWith('[') ? JSON.parse(product.allergens) : product.allergens.split(',')) : [],
-      tags: product.tags ? (typeof product.tags === 'string' && product.tags.startsWith('[') ? JSON.parse(product.tags) : product.tags.split(',')) : [],
+      ingredients: product.ingredients ? (typeof product.ingredients === 'string' && product.ingredients.startsWith('[') ? JSON.parse(product.ingredients) : String(product.ingredients).split(',')) : [],
+      allergens: product.allergens ? (typeof product.allergens === 'string' && product.allergens.startsWith('[') ? JSON.parse(product.allergens) : String(product.allergens).split(',')) : [],
+      tags: product.tags ? (typeof product.tags === 'string' && product.tags.startsWith('[') ? JSON.parse(product.tags) : String(product.tags).split(',')) : [],
       dietaryTags: product.dietary_tags ? JSON.parse(product.dietary_tags as string) : [],
       badges: product.badges ? JSON.parse(product.badges as string) : [],
       storageInstructions: product.storage_instructions || '',
@@ -648,7 +648,7 @@ const authMiddleware = async (c: any, next: any) => {
 
 app.put('/api/user/phone', authMiddleware, async (c) => {
   try {
-    const user = c.get('user');
+    const user = (c.get as any)('user');
     const { phone } = await c.req.json();
     
     if (!phone) {
@@ -665,7 +665,7 @@ app.put('/api/user/phone', authMiddleware, async (c) => {
 
 app.get('/api/user/orders', authMiddleware, async (c) => {
   try {
-    const user = c.get('user');
+    const user = (c.get as any)('user');
     const { results } = await c.env.DB.prepare(`
       SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC
     `).bind(user.id).all();
